@@ -17,7 +17,7 @@ This page covers the Feynman CLI commands and flags. `feynman help` prints the s
 | `feynman setup` | Run the guided setup wizard |
 | `feynman setup preview` | Install or verify pandoc |
 | `feynman doctor` | Diagnose config, auth, Pi runtime, and preview dependencies |
-| `feynman status` | Show the current setup summary (model, auth, alphaXiv, web access, service tier, telemetry) |
+| `feynman status` | Show the current setup summary (model, auth, alphaXiv, web access, service tier, scientific skills, telemetry) |
 
 ## Model management
 
@@ -56,6 +56,17 @@ Use `feynman alpha ...` rather than a global `alpha` binary so the bundled clien
 | `feynman update [package]` | Update optional Pi packages you installed, or one of them; core packages update with Feynman |
 
 See [Package Stack](/docs/reference/package-stack) for the core packages and optional presets.
+
+## Scientific skills
+
+| Command | Description |
+| --- | --- |
+| `feynman skills status` | Show whether K-Dense scientific skill injection is on and downloaded |
+| `feynman skills sync` | Download the routable K-Dense scientific skills at Feynman's pinned upstream commit |
+| `feynman skills remove` | Delete the downloaded scientific skills |
+| `feynman skills on\|off` | Turn automatic scientific skill injection on or off |
+
+See [Scientific Skills](/docs/tools/scientific-skills) for how skills are matched and configured.
 
 ## MCP servers
 

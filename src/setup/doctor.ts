@@ -1,3 +1,5 @@
+import { dirname } from "node:path";
+
 import { getUserName as getAlphaUserName, isLoggedIn as isAlphaLoggedIn } from "@companion-ai/alpha-hub/lib";
 import { getValidToken as getValidAlphaToken } from "@companion-ai/alpha-hub/lib/auth";
 import { ModelRuntime } from "@earendil-works/pi-coding-agent";
@@ -13,6 +15,7 @@ import { openGlobalSettings } from "../pi/settings.js";
 import { formatPiWebAccessDoctorLines, getPiWebAccessStatus } from "../pi/web-access.js";
 import { PANDOC_FALLBACK_PATHS, resolveBrowser, resolveExecutable } from "../system/executables.js";
 import { isTelemetryDisabled } from "../telemetry/posthog.js";
+import { formatScientificSkillsStatus } from "./scientific-skills.js";
 import { printInfo, printPanel, printSection } from "../ui/terminal.js";
 
 export type DoctorOptions = { settingsPath: string; authPath: string; sessionDir: string; workingDir: string; appRoot: string };
@@ -90,6 +93,7 @@ export async function runStatus(options: DoctorOptions): Promise<void> {
 		`Web access: pi-web-access (${s.webRouteLabel})`,
 		`Service tier: ${getConfiguredServiceTier(options.settingsPath) ?? "not set"}`,
 		`Preview: ${s.previewConfigured ? "configured" : "not configured"}`,
+		`Scientific skills: ${formatScientificSkillsStatus({ appRoot: options.appRoot, agentDir: dirname(options.settingsPath) })}`,
 		`Telemetry: ${isTelemetryDisabled() ? "off" : "on (anonymous usage metadata; set FEYNMAN_TELEMETRY=off to disable)"}`,
 	]) printInfo(line);
 	printSection("Paths");
@@ -155,6 +159,7 @@ export async function runDoctor(options: DoctorOptions): Promise<void> {
 		}
 	}
 
+	console.log(`scientific skills: ${formatScientificSkillsStatus({ appRoot: options.appRoot, agentDir: dirname(options.settingsPath) })}`);
 	console.log(`pandoc: ${pandocPath ?? "missing"}`);
 	if (process.platform === "win32") {
 		const shellPath = settings.getShellPath();

@@ -9,6 +9,7 @@ import { getPiWebAccessStatus } from "../pi/web-access.js";
 import { PANDOC_FALLBACK_PATHS, resolveExecutable } from "../system/executables.js";
 import { printInfo, printSection, printSuccess } from "../ui/terminal.js";
 import { setupPreviewDependencies } from "./preview.js";
+import { downloadScientificSkills, formatScientificSkillsStatus, getScientificSkillsStatus } from "./scientific-skills.js";
 import { isInteractiveTerminal, noModelMessage, promptConfirm, promptIntro, promptMultiSelect, promptOutro, SetupCancelledError } from "./prompts.js";
 
 type SetupOptions = {
@@ -76,6 +77,15 @@ export async function runSetup(options: SetupOptions): Promise<void> {
 				async () => { await loginAlpha(); return "alphaXiv login complete"; },
 				"alphaXiv login skipped",
 			);
+			const skillsPaths = { appRoot: options.appRoot, agentDir: dirname(options.settingsPath) };
+			await maybeConfirmAction(
+				getScientificSkillsStatus(skillsPaths).install.installed,
+				"Scientific skills already downloaded.",
+				"Download the K-Dense scientific skills (about 8 MB from GitHub at a pinned commit) so Feynman can add relevant ones to each task?",
+				"Skipping scientific skills; run `feynman skills sync` later.",
+				() => downloadScientificSkills(skillsPaths),
+				"Scientific skills download skipped",
+			);
 			await maybeConfirmAction(
 				Boolean(resolveExecutable("pandoc", PANDOC_FALLBACK_PATHS)),
 				"Preview support already configured.",
@@ -99,6 +109,7 @@ export async function runSetup(options: SetupOptions): Promise<void> {
 		printInfo(`alphaXiv: ${isAlphaLoggedIn() ? "configured" : "not configured"}`);
 		printInfo(`Preview: ${resolveExecutable("pandoc", PANDOC_FALLBACK_PATHS) ? "configured" : "not configured"}`);
 		printInfo(`Web: ${getPiWebAccessStatus().routeLabel}`);
+		printInfo(`Scientific skills: ${formatScientificSkillsStatus({ appRoot: options.appRoot, agentDir: dirname(options.settingsPath) })}`);
 		if (modelStatus.recommended && !modelStatus.currentValid) printInfo(`Recommended model: ${modelStatus.recommended}`);
 		await promptOutro("Feynman is ready");
 	} catch (error) {

@@ -10,6 +10,7 @@ import { registerHuggingFaceTools } from "./research-tools/huggingface.js";
 import { registerLaunchNotice } from "./research-tools/launch-notice.js";
 import { registerModelErrorHint } from "./research-tools/model-error-hint.js";
 import { registerInitCommand, registerOutputsCommand } from "./research-tools/project.js";
+import { registerScientificSkills } from "./research-tools/scientific-skills.js";
 import { registerServiceTierControls } from "./research-tools/service-tier.js";
 import { registerScienceDatabaseTools } from "./research-tools/science-databases.js";
 import { registerResearchTelemetry } from "./research-tools/telemetry.js";
@@ -34,5 +35,6 @@ export default function researchTools(pi: ExtensionAPI): void {
 	registerOutputsCommand(pi);
 	registerServiceTierControls(pi);
 	registerScienceDatabaseTools(pi);
+	registerScientificSkills(pi);
 	registerResearchTelemetry(pi);
 }

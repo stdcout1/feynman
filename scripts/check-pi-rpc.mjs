@@ -6,6 +6,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const feynmanBin = resolve(process.argv[2] ?? join(import.meta.dirname, "..", "bin", "feynman.js"));
 const appRoot = realpathSync(resolve(feynmanBin, "..", ".."));
@@ -68,7 +69,10 @@ for (const file of readdirSync(join(appRoot, "prompts")).filter((name) => name.e
 for (const skill of readdirSync(join(appRoot, "skills"), { withFileTypes: true }).filter((entry) => entry.isDirectory())) {
 	assert.ok(names.has(`skill:${skill.name}`), `missing Feynman skill ${skill.name}`);
 }
-assert.ok(fromPath(join(appRoot, "extensions")).some((command) => command.source === "extension"), "Feynman extension commands missing");
+const extensionCommands = new Set(fromPath(join(appRoot, "extensions")).filter((command) => command.source === "extension").map((command) => command.name));
+assert.ok(extensionCommands.size > 0, "Feynman extension commands missing");
+const { extensionCommandSpecs } = await import(pathToFileURL(join(appRoot, "metadata", "commands.mjs")).href);
+for (const spec of extensionCommandSpecs) assert.ok(extensionCommands.has(spec.name), `missing Feynman extension command /${spec.name}`);
 for (const packageName of ["pi-subagents", "pi-web-access", "pi-btw", "pi-docparser"]) {
 	assert.ok(commands.some((command) => command.sourceInfo?.path?.includes(`${sep}${packageName}${sep}`)), `${packageName} registered nothing`);
 }

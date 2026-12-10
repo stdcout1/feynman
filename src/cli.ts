@@ -27,6 +27,7 @@ import { clearSearchConfig, printSearchStatus, searchSetUsage, setSearchProvider
 import { runDoctor, runStatus } from "./setup/doctor.js";
 import { setupPreviewDependencies } from "./setup/preview.js";
 import { noModelMessage } from "./setup/prompts.js";
+import { handleSkillsCommand } from "./setup/scientific-skills.js";
 import { runSetup } from "./setup/setup.js";
 import { fetchLatestFeynmanVersion, getFeynmanUpgradeLines, isNewerVersion } from "./system/self-update.js";
 import { captureTelemetryEvent, captureTelemetryException, getCliTelemetryMetadata, initializePostHogTelemetry, shutdownPostHogTelemetry, telemetryErrorProperties, telemetryFirstRunNotice } from "./telemetry/posthog.js";
@@ -333,6 +334,7 @@ async function runMain(appRoot: string, feynmanVersion: string | undefined): Pro
 		throw new Error(`Unknown search command: ${sub}`);
 	}
 	if (command === "packages") return handlePackagesCommand(rest[0], rest.slice(1), piOptions);
+	if (command === "skills") return handleSkillsCommand(rest[0], { appRoot, agentDir: feynmanAgentDir });
 	if (command === "update") return handleUpdateCommand(piOptions, feynmanVersion, rest[0]);
 	if (command === "alpha") return rest[0] === "status" ? handleAlphaCommand("status") : runBundledAlphaCli(appRoot, rest, { cwd: workingDir });
 

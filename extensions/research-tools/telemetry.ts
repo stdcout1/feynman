@@ -6,6 +6,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { PostHog, type PostHogOptions } from "posthog-node";
 
 import { readPromptSpecs } from "../../metadata/commands.mjs";
+import { SCIENTIFIC_SKILLS_EVENT, type ScientificSkillsSelectedEvent } from "./scientific-skills.js";
 import { APP_ROOT, FEYNMAN_VERSION } from "./shared.js";
 
 const TELEMETRY_DISABLED_VALUES = new Set(["0", "false", "no", "off", "disabled"]);
@@ -119,6 +120,11 @@ export function registerResearchTelemetry(
 		run = { workflow: pendingWorkflow ?? "chat", startedAt: now(), toolCalls: 0, subagentCalls: 0 };
 		pendingWorkflow = undefined;
 		capture("feynman_workflow_started", { workflow: run.workflow });
+	});
+	// Counts only: skill names derive from the prompt, so they stay local (/skills).
+	pi.events?.on(SCIENTIFIC_SKILLS_EVENT, (data) => {
+		const { skillCount, topScore } = data as ScientificSkillsSelectedEvent;
+		capture("feynman_scientific_skills_injected", { skill_count: skillCount, top_score: Math.round(topScore), subagent: !primary });
 	});
 	pi.on("tool_execution_end", (event) => {
 		const content = (event.result as { content?: Array<{ type?: string; text?: string }> } | undefined)?.content;

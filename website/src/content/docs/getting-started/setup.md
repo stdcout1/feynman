@@ -83,9 +83,9 @@ Feynman ships with alphaXiv access, web access, document parsing, subagents, and
 
 Skip this step and install later with `feynman packages install <preset>`; remove one with `feynman packages remove <preset>`. `feynman packages list` shows both.
 
-## alphaXiv and preview
+## alphaXiv, scientific skills, and preview
 
-Setup then offers to sign you in to alphaXiv (same as `feynman alpha login`) and to install pandoc for Markdown-to-HTML/PDF preview (same as `feynman setup preview`).
+Setup then offers to sign you in to alphaXiv (same as `feynman alpha login`), to download the K-Dense [scientific skills](/docs/tools/scientific-skills) that Feynman adds to matching tasks (same as `feynman skills sync`), and to install pandoc for Markdown-to-HTML/PDF preview (same as `feynman setup preview`).
 
 ## Editor integration (ACP)
 

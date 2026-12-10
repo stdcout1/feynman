@@ -31,6 +31,7 @@ const SAFE_SUBCOMMANDS: Record<string, Set<string>> = {
 	packages: new Set(["list", "install", "remove", "rm", "uninstall"]),
 	search: new Set(["status", "set", "clear"]),
 	setup: new Set(["preview"]),
+	skills: new Set(["status", "sync", "install", "remove", "on", "off"]),
 };
 
 export type TelemetryPrimitive = string | number | boolean | null | undefined;

@@ -238,6 +238,11 @@ test("getCliTelemetryMetadata stays in sync with topLevelCommandNames, packages/
 	);
 	assert.equal(getCliTelemetryMetadata(["mcp", "private-server"]).subcommand, undefined);
 	assert.equal(getCliTelemetryMetadata(["model", "help"]).subcommand, "help");
+	assert.deepEqual(
+		["status", "sync", "remove", "on", "off"].map((sub) => getCliTelemetryMetadata(["skills", sub]).subcommand),
+		["status", "sync", "remove", "on", "off"],
+	);
+	assert.equal(getCliTelemetryMetadata(["skills", "scanpy"]).subcommand, undefined);
 
 	const withValueFlags = getCliTelemetryMetadata(["--tui-mode", "regular", "--session", "help", "--fork", "status", "packages", "remove", "memory"]);
 	assert.equal(withValueFlags.command, "packages");

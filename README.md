@@ -61,6 +61,10 @@ Results are saved to `outputs/` (drafts to `papers/`). `/lit`, `/deepresearch`, 
 
 Feynman searches alphaXiv, Semantic Scholar, OpenAlex, arXiv, PubMed, Europe PMC, bioRxiv, medRxiv, Crossref, the web, and Hugging Face, and reads local PDFs and documents. Free `OPENALEX_API_KEY` and `SEMANTIC_SCHOLAR_API_KEY` keys avoid the shared rate limits. PubMed and Europe PMC full-text snippets preserve inline scientific terms and paragraph boundaries. It runs on stock [Pi](https://github.com/earendil-works/pi) with four research agents: researcher, verifier, reviewer, and writer. Add your own tools, such as a Zotero library, with `feynman mcp add`.
 
+## Scientific skills
+
+Run `feynman skills sync` once and Feynman adds the matching [K-Dense scientific skills](https://github.com/K-Dense-AI/scientific-agent-skills) (Scanpy, PyDESeq2, RDKit, PyMC, Qiskit, and about 150 more) to each analysis task. Matching is local, `/skills` shows what a task received, and `feynman skills off` turns it off. [How it works](https://feynman.is/docs/tools/scientific-skills)
+
 ## Telemetry
 
 Feynman sends anonymous usage data to PostHog: commands, workflows, tools, models, token counts, and errors with their messages and stack traces (your home folder shown as `~`). It never sends prompts, model output, paper content, or tool arguments. Turn it off with `FEYNMAN_TELEMETRY=off`. [What is sent](https://feynman.is/docs/getting-started/configuration#telemetry)

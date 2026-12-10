@@ -34,6 +34,7 @@ Workflow prompts can call the bundled agents (researcher, reviewer, writer, veri
 | `/outputs` | Browse all research artifacts (papers, outputs, experiments, notes) |
 | `/tools` | Browse public research tools with their source and parameter summary |
 | `/service-tier` | View or set the provider service tier override for supported models |
+| `/skills [on\|off]` | Show which K-Dense scientific skills were injected for the last task, or turn injection on or off. See [Scientific Skills](/docs/tools/scientific-skills) |
 
 ## Package commands
 

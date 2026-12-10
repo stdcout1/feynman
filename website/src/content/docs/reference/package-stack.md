@@ -32,7 +32,8 @@ Feynman's own extension registers these tools and commands:
 | AlphaXiv tools | `alpha_search`, `alpha_get_paper`, `alpha_ask_paper`, `alpha_read_code`, `alpha_annotate_paper`, `alpha_list_annotations` |
 | Science database search | `feynman_science_database_search` over Semantic Scholar, OpenAlex, arXiv IDs, PubMed, Europe PMC, bioRxiv/medRxiv, and Crossref |
 | Hugging Face Hub tools | `hf_dataset_info`, `hf_repo_files`, `hf_repo_read_file` |
-| Commands | `/help`, `/init`, `/outputs`, `/tools`, `/service-tier` |
+| Scientific skills | Adds matching [K-Dense scientific skills](/docs/tools/scientific-skills) to each task after `feynman skills sync` |
+| Commands | `/help`, `/init`, `/outputs`, `/tools`, `/service-tier`, `/skills` |
 
 ## Optional packages
 

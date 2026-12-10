@@ -19,6 +19,7 @@ Feynman stores user-level configuration and state under `~/.feynman/`, created o
 │   ├── web-search.json     # Web search provider and keys
 │   ├── web-search-cache/   # Fetched pages, kept for one hour
 │   ├── extensions/subagent/config.json  # Subagent runtime config
+│   ├── scientific-skills/  # K-Dense skills from `feynman skills sync`
 │   └── npm/                # Optional Pi packages from `feynman packages install`
 ├── sessions/               # Session transcripts (JSONL)
 ├── bin/                    # `feynman` shim used by child agents
@@ -93,6 +94,7 @@ Feynman reads these environment variables. `FEYNMAN_MODEL`, `FEYNMAN_THINKING`, 
 | `SEMANTIC_SCHOLAR_API_KEY` | Optional free Semantic Scholar key ([request one](https://www.semanticscholar.org/product/api#api-key-form)) so searches use your own rate limit instead of the shared anonymous pool |
 | `CROSSREF_MAILTO` | Your email, sent to Crossref so requests use its faster polite pool (3 per second instead of 1) |
 | `NCBI_API_KEY` | Optional NCBI E-utilities key; NCBI allows 10 requests per second with a key instead of 3 |
+| `FEYNMAN_SCIENTIFIC_SKILLS` | Set to `off` to stop adding [scientific skills](/docs/tools/scientific-skills) to tasks for this run |
 | `FEYNMAN_TELEMETRY` | Set to `off` to disable all Feynman telemetry (`DO_NOT_TRACK=1` also works) |
 
 ## Telemetry
@@ -119,6 +121,7 @@ What is sent:
 | `feynman_workflow_started` | Workflow name (`deepresearch`, `lit`, `review`, and so on; `chat` for anything else) |
 | `feynman_workflow_completed` | Workflow name, status (`completed`, `error`, `aborted`), tool and subagent call counts, whether any file under `outputs/` or `papers/` was written (yes or no), duration |
 | `feynman_tool_used` | Tool name, whether it failed and its error text, whether a subagent called it |
+| `feynman_scientific_skills_injected` | How many [scientific skills](/docs/tools/scientific-skills) were added to a task and the best match score; no skill names |
 | `$ai_generation` | [PostHog LLM analytics](https://posthog.com/docs/llm-analytics/generations) metadata for each model response: model, provider, input, output, and cache token counts, latency, HTTP status, stop reason, error flag and provider error message, and the Pi session ID as the trace ID. No `$ai_input` or `$ai_output_choices`. |
 
 Every event also carries the Feynman version, Node.js version, platform, and CPU architecture.

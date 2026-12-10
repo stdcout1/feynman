@@ -39,6 +39,7 @@ export const extensionCommandSpecs = [
 	{ name: "init", args: "", section: "Project & Session", description: "Bootstrap AGENTS.md and session-log folders for a research project.", publicDocs: true },
 	{ name: "outputs", args: "", section: "Project & Session", description: "Browse all research artifacts (papers, outputs, experiments, notes).", publicDocs: true },
 	{ name: "service-tier", args: "", section: "Project & Session", description: "View or set the provider service tier override for supported models.", publicDocs: true },
+	{ name: "skills", args: "[on|off]", section: "Project & Session", description: "Show which K-Dense scientific skills were injected for the last task, or turn injection on or off.", publicDocs: true },
 	{ name: "tools", args: "", section: "Project & Session", description: "Browse public research tools with their source and parameter summary.", publicDocs: true },
 ];
 
@@ -133,6 +134,15 @@ export const cliCommandSections = [
 		],
 	},
 	{
+		title: "Scientific Skills",
+		commands: [
+			{ usage: "feynman skills status", description: "Show whether K-Dense scientific skill injection is on and downloaded." },
+			{ usage: "feynman skills sync", description: "Download the routable K-Dense scientific skills at Feynman's pinned upstream commit." },
+			{ usage: "feynman skills remove", description: "Delete the downloaded scientific skills." },
+			{ usage: "feynman skills on|off", description: "Turn automatic scientific skill injection on or off." },
+		],
+	},
+	{
 		title: "Utilities",
 		commands: [
 			{ usage: "feynman packages list", description: "Show core and optional Pi package presets." },
@@ -170,7 +180,7 @@ export const legacyFlags = [
 	{ usage: "--setup-preview", description: "Alias for `feynman setup preview`." },
 ];
 
-export const topLevelCommandNames = ["alpha", "chat", "doctor", "help", "mcp", "model", "packages", "search", "setup", "status", "update"];
+export const topLevelCommandNames = ["alpha", "chat", "doctor", "help", "mcp", "model", "packages", "search", "setup", "skills", "status", "update"];
 
 export function formatSlashUsage(command) {
 	return `/${command.name}${command.args ? ` ${command.args}` : ""}`;
