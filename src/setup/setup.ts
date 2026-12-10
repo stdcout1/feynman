@@ -3,7 +3,8 @@ import { dirname } from "node:path";
 
 import { buildModelStatusSnapshotFromRecords, getAvailableModelRecords, getSupportedModelRecords } from "../model/catalog.js";
 import { getCurrentModelSpec, runModelSetup } from "../model/commands.js";
-import { installPiPackage, listOptionalPackagePresets, readPresetModelProviders } from "../pi/packages.js";
+import { installPiPackage, listOptionalPackagePresets, readConfiguredPackageSources, readPresetModelProviders } from "../pi/packages.js";
+import type { PiRuntimeOptions } from "../pi/runtime.js";
 import { ensureFeynmanSettings, type ThinkingLevel } from "../pi/settings.js";
 import { getPiWebAccessStatus } from "../pi/web-access.js";
 import { PANDOC_FALLBACK_PATHS, resolveExecutable } from "../system/executables.js";
@@ -23,8 +24,12 @@ type SetupOptions = {
 	modelOnly?: boolean;
 };
 
+const piRuntimeOptions = (options: SetupOptions): PiRuntimeOptions => ({ ...options, feynmanAgentDir: dirname(options.authPath) });
+
 async function maybeInstallOptionalPackages(options: SetupOptions): Promise<void> {
-	const presets = listOptionalPackagePresets();
+	// Presets already installed, e.g. claude-agent-sdk chosen for model access, are not offered again.
+	const configured = await readConfiguredPackageSources(options.settingsPath);
+	const presets = listOptionalPackagePresets().filter((p) => !configured.has(p.source));
 	if (presets.length === 0) return;
 	const selected = await promptMultiSelect(
 		"Optional packages",
@@ -35,7 +40,7 @@ async function maybeInstallOptionalPackages(options: SetupOptions): Promise<void
 	for (const name of selected) {
 		const preset = presets.find((entry) => entry.name === name);
 		if (!preset) continue;
-		const exitCode = await installPiPackage({ ...options, feynmanAgentDir: dirname(options.authPath) }, preset.source);
+		const exitCode = await installPiPackage(piRuntimeOptions(options), preset.source);
 		if (exitCode === 0) printSuccess(`Installed optional preset: ${preset.name}`);
 		else printInfo(`Skipped optional preset ${preset.name}: install exited with ${exitCode}.`);
 	}
@@ -66,7 +71,7 @@ export async function runSetup(options: SetupOptions): Promise<void> {
 
 	try {
 		await promptIntro("Feynman setup");
-		await runModelSetup(options.settingsPath, options.authPath);
+		await runModelSetup(options.settingsPath, options.authPath, piRuntimeOptions(options));
 		if (!options.modelOnly) {
 			await maybeInstallOptionalPackages(options);
 			await maybeConfirmAction(

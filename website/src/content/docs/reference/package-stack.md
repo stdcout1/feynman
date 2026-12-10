@@ -55,6 +55,8 @@ rg -n "protein folding" ~/.feynman/sessions
 
 The `claude-agent-sdk` preset installs the third-party [pi-claude-agent-sdk](https://github.com/pi-pod/pi-claude-agent-sdk) package, which bundles Claude Code and signs it in with your Feynman Anthropic credential (Claude Pro/Max login or an API key). Review its source before installing. With the [Nix package](/docs/getting-started/installation#nix-and-nixos), it runs the Claude Code that the Nix package includes instead of its bundled one.
 
+`feynman model login claude-bridge` does all of this for you: it installs the package, signs you in with your Claude account unless an Anthropic credential is already stored, and makes the recommended Claude model, such as `claude-bridge/claude-opus-5-5`, your default. `feynman model login` with no provider offers it as **Claude Pro/Max plan through Claude Code (claude-bridge)**, and so does `feynman setup` while no model is signed in. If your stored Anthropic credential is an API key, bridge usage is billed to that API account instead of a Claude plan; `feynman model login anthropic` replaces it with a Claude sign-in. To set it up by hand:
+
 ```bash
 feynman packages install claude-agent-sdk
 feynman model login anthropic

@@ -46,7 +46,7 @@ feynman model list
 feynman model set anthropic/claude-opus-5-5
 ```
 
-`feynman model login` with no provider shows the OAuth and API-key choices. `model set` accepts `provider/model` or `provider:model`. Pro-class model IDs are rejected here and in `--model`. See [Setup](/docs/getting-started/setup) for OAuth on headless machines, Amazon Bedrock, and local models.
+`feynman model login` with no provider shows the OAuth and API-key choices, plus Claude Pro/Max plan through Claude Code (the same as `feynman model login claude-bridge`). `model set` accepts `provider/model` or `provider:model`. Pro-class model IDs are rejected here and in `--model`. See [Setup](/docs/getting-started/setup) for OAuth on headless machines, Amazon Bedrock, and local models.
 
 ## Web search configuration
 

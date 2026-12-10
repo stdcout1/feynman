@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { shouldRunInteractiveSetup } from "../src/cli.js";
-import { buildModelStatusSnapshotFromRecords, isProClassModelSpec } from "../src/model/catalog.js";
-import { setDefaultModelSpec } from "../src/model/commands.js";
+import { buildModelStatusSnapshotFromRecords, getSupportedModelRecords, isProClassModelSpec } from "../src/model/catalog.js";
+import { chooseClaudeBridgeModelSpec, configureClaudeBridge, runModelLogin, setDefaultModelSpec } from "../src/model/commands.js";
 
 test("buildModelStatusSnapshotFromRecords returns empty guidance when model is set and valid", () => {
 	const snapshot = buildModelStatusSnapshotFromRecords(
@@ -55,6 +55,48 @@ test("setDefaultModelSpec points installed package model providers at /model and
 	);
 	writeFileSync(settingsPath, JSON.stringify({ packages: [] }));
 	await assert.rejects(setDefaultModelSpec(settingsPath, authPath, "claude-bridge/claude-opus-5-5"), /Unknown model: claude-bridge\/claude-opus-5-5/);
+});
+
+test("chooseClaudeBridgeModelSpec picks the recommended Anthropic model under claude-bridge", () => {
+	const records = [
+		{ provider: "openai", id: "gpt-6.1" },
+		{ provider: "anthropic", id: "claude-sonnet-5-5" },
+		{ provider: "anthropic", id: "claude-opus-5-5" },
+		{ provider: "anthropic", id: "claude-opus-5-5-20261101" },
+		{ provider: "anthropic", id: "claude-fable-5-2" },
+		{ provider: "opencode", id: "claude-opus-6" },
+	];
+
+	assert.equal(chooseClaudeBridgeModelSpec(records), "claude-bridge/claude-opus-5-5");
+	assert.equal(chooseClaudeBridgeModelSpec([{ provider: "anthropic", id: "claude-opus-4-5-20251101" }]), undefined);
+	assert.equal(chooseClaudeBridgeModelSpec([{ provider: "openai", id: "gpt-6.1" }]), undefined);
+});
+
+test("configureClaudeBridge makes a claude-bridge model the default when the package and an Anthropic credential are present", async (t) => {
+	const { authPath, settingsPath } = createAgentDir(t);
+	writeFileSync(settingsPath, JSON.stringify({ packages: ["npm:pi-claude-agent-sdk"] }));
+	const piOptions = { appRoot: process.cwd(), workingDir: process.cwd(), sessionDir: join(settingsPath, "..", "sessions"), feynmanAgentDir: join(settingsPath, "..") };
+
+	assert.equal(await configureClaudeBridge(settingsPath, authPath, piOptions), true);
+	const expected = chooseClaudeBridgeModelSpec(await getSupportedModelRecords(authPath));
+	assert.match(expected ?? "", /^claude-bridge\/claude-/);
+	const settings = JSON.parse(readFileSync(settingsPath, "utf8")) as { defaultProvider?: string; defaultModel?: string; packages?: unknown };
+	assert.equal(`${settings.defaultProvider}/${settings.defaultModel}`, expected);
+	assert.deepEqual(settings.packages, ["npm:pi-claude-agent-sdk"]);
+	assert.equal(await shouldRunInteractiveSetup(undefined, expected, true, authPath, new Set(["claude-bridge"])), false);
+});
+
+test("feynman model login claude-bridge sets up the bridge and says an Anthropic API key is not billed to a Claude plan", async (t) => {
+	const { authPath, settingsPath } = createAgentDir(t);
+	writeFileSync(settingsPath, JSON.stringify({ packages: ["npm:pi-claude-agent-sdk"] }));
+	const piOptions = { appRoot: process.cwd(), workingDir: process.cwd(), sessionDir: join(settingsPath, "..", "sessions"), feynmanAgentDir: join(settingsPath, "..") };
+	const log = t.mock.method(console, "log", () => {});
+
+	assert.equal(await runModelLogin(settingsPath, authPath, piOptions, " Claude-Bridge "), true);
+	const settings = JSON.parse(readFileSync(settingsPath, "utf8")) as { defaultProvider?: string };
+	assert.equal(settings.defaultProvider, "claude-bridge");
+	const output = log.mock.calls.map((call) => String(call.arguments[0])).join("\n");
+	assert.match(output, /Anthropic credential is an API key.*not a Claude plan.*feynman model login anthropic/);
 });
 
 test("buildModelStatusSnapshotFromRecords emits guidance when no models are available", () => {

@@ -16,7 +16,7 @@ import { verifyAlphaAuthStatus } from "./alpha-auth-status.js";
 import { ensureFeynmanAgentDir } from "./bootstrap/home.js";
 import { ensureFeynmanHome, getDefaultSessionDir, getFeynmanAgentDir, getFeynmanHome } from "./config/paths.js";
 import { buildModelStatusSnapshotFromRecords, getAuthenticatedModelRecords, getSupportedModelRecords, isProClassModelSpec } from "./model/catalog.js";
-import { authenticateModelProvider, isLocalModelProvider, loginModelProvider, logoutModelProvider, printModelList, readCurrentModelSpec, selectDefaultModel, setDefaultModelSpec } from "./model/commands.js";
+import { isLocalModelProvider, logoutModelProvider, printModelList, readCurrentModelSpec, runModelLogin, selectDefaultModel, setDefaultModelSpec } from "./model/commands.js";
 import { createModelRuntime } from "./model/registry.js";
 import { getConfiguredServiceTier, normalizeServiceTier, setConfiguredServiceTier } from "./model/service-tier.js";
 import { getLastPiStderr, launchPiChat, runPi } from "./pi/launch.js";
@@ -130,9 +130,9 @@ async function handleAlphaCommand(action: string | undefined): Promise<void> {
 	throw new Error(`Unknown alpha command: ${action}`);
 }
 
-async function handleModelCommand(sub: string | undefined, args: string[], settingsPath: string, authPath: string): Promise<void> {
+async function handleModelCommand(sub: string | undefined, args: string[], settingsPath: string, authPath: string, piOptions: PiRuntimeOptions): Promise<void> {
 	if (!sub || sub === "list") return printModelList(settingsPath, authPath);
-	if (sub === "login") { await (args[0] ? loginModelProvider(authPath, args[0], settingsPath) : authenticateModelProvider(authPath, settingsPath)); return; }
+	if (sub === "login") { await runModelLogin(settingsPath, authPath, piOptions, args[0]); return; }
 	if (sub === "logout") return logoutModelProvider(authPath, args[0]);
 	if (sub === "set") {
 		if (args[0]) return setDefaultModelSpec(settingsPath, authPath, args[0]);
@@ -325,7 +325,7 @@ async function runMain(appRoot: string, feynmanVersion: string | undefined): Pro
 	}
 	if (command === "doctor") return runDoctor(doctorOptions);
 	if (command === "status") return runStatus(doctorOptions);
-	if (command === "model") return handleModelCommand(rest[0], rest.slice(1), feynmanSettingsPath, feynmanAuthPath);
+	if (command === "model") return handleModelCommand(rest[0], rest.slice(1), feynmanSettingsPath, feynmanAuthPath, piOptions);
 	if (command === "search") {
 		const [sub, ...searchArgs] = rest;
 		if (!sub || sub === "status") return printSearchStatus();

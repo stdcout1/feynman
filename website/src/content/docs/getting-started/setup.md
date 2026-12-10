@@ -21,10 +21,13 @@ If no authenticated model is available yet, setup asks how to connect one:
 Choose how to configure model access:
 > OAuth login (recommended: ChatGPT, Claude Max, Copilot, ...)
   API key or custom provider (OpenAI, Anthropic, ZAI, Kimi, MiniMax, ...)
+  Claude Pro/Max plan through Claude Code (claude-bridge)
   Cancel
 ```
 
 OAuth opens a browser to sign in. On a remote or headless machine where the browser callback cannot reach Feynman, paste the final redirect URL or authorization code into the prompt. The API-key flow lists every provider Pi can sign in to with a key (OpenAI, Anthropic, Google, DeepSeek, Fireworks, Together, NVIDIA, Amazon Bedrock, Google Vertex and more), plus LM Studio, LiteLLM and custom OpenAI-compatible servers. Pi asks for what that provider needs. You can also skip the prompt and set the provider's environment variable (for example `ANTHROPIC_API_KEY` or `OPENAI_API_KEY`) instead.
+
+**Claude Pro/Max plan through Claude Code** runs Claude models through Claude Code, so usage counts against your Claude plan. Setup installs the optional `claude-agent-sdk` package, signs you in with your Claude account unless an Anthropic credential is already stored, and makes the recommended Claude model, such as `claude-bridge/claude-opus-5-5`, your default. To use another Claude model, pick a `claude-bridge/...` model with `/model` inside Feynman and press Ctrl+S. If you are already signed in to a model, run `feynman model login claude-bridge` to do the same. See [Claude subscription models](/docs/reference/package-stack#claude-subscription-models).
 
 Credentials are stored in `~/.feynman/agent/auth.json` with user-only file permissions. Setting the key in your shell or `.env` keeps it off disk.
 
@@ -79,9 +82,9 @@ Feynman ships with alphaXiv access, web access, document parsing, subagents, and
 
 - **memory**: preference and correction memory across research sessions
 - **hindsight**: Hindsight-backed memory; requires a Hindsight server or Hindsight Cloud account
-- **claude-agent-sdk**: Claude models on your Claude Pro/Max plan, run through Claude Code's Agent SDK; requires `feynman model login anthropic`. Pick a `claude-bridge/...` model with `/model` (see [Claude subscription models](/docs/reference/package-stack#claude-subscription-models))
+- **claude-agent-sdk**: Claude models on your Claude Pro/Max plan, run through Claude Code's Agent SDK; requires `feynman model login anthropic`. Pick a `claude-bridge/...` model with `/model` (see [Claude subscription models](/docs/reference/package-stack#claude-subscription-models)). Choosing **Claude Pro/Max plan through Claude Code** under model access, or running `feynman model login claude-bridge`, installs and sets it up
 
-Skip this step and install later with `feynman packages install <preset>`; remove one with `feynman packages remove <preset>`. `feynman packages list` shows both.
+Setup lists only the presets that are not installed yet. Skip this step and install later with `feynman packages install <preset>`; remove one with `feynman packages remove <preset>`. `feynman packages list` shows both.
 
 ## alphaXiv, scientific skills, and preview
 
