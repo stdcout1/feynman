@@ -2,6 +2,7 @@ import type { AuthEvent, AuthInteraction, AuthPrompt } from "@earendil-works/pi-
 import { SettingsManager, type ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { dirname, join } from "node:path";
 
+import { readPresetModelProviders } from "../pi/packages.js";
 import { flushGlobalSettingsWithRetry, openGlobalSettings } from "../pi/settings.js";
 import { promptChoice, promptSecret, promptSelect, promptText, SetupCancelledError, validateApiKeyInput } from "../setup/prompts.js";
 import { openUrl } from "../system/open-url.js";
@@ -24,7 +25,7 @@ const CUSTOM_SETUPS: Record<string, { prompt: () => Promise<CustomProviderSetup 
 };
 
 const collectModelStatus = async (settingsPath: string, authPath: string) =>
-	buildModelStatusSnapshotFromRecords(await getSupportedModelRecords(authPath), await getAuthenticatedModelRecords(authPath), await readCurrentModelSpec(settingsPath));
+	buildModelStatusSnapshotFromRecords(await getSupportedModelRecords(authPath), await getAuthenticatedModelRecords(authPath), await readCurrentModelSpec(settingsPath), await readPresetModelProviders(settingsPath));
 
 const getOAuthProviders = async (authPath: string): Promise<OAuthProviderInfo[]> =>
 	(await createModelRuntime(authPath)).getProviders().filter((p) => Boolean(p.auth.oauth)).map((p) => ({ id: p.id, name: p.auth.oauth?.name ?? p.name }));
@@ -270,6 +271,10 @@ async function resolveAvailableModelSpec(authPath: string, input: string): Promi
 }
 
 export async function setDefaultModelSpec(settingsPath: string, authPath: string, spec: string): Promise<void> {
+	const presetProvider = spec.trim().replace(/^([^/:]+):(.+)$/, "$1/$2").split("/")[0]!.toLowerCase();
+	if ((await readPresetModelProviders(settingsPath)).has(presetProvider)) {
+		throw new Error(`${presetProvider} models are registered by an installed Pi package once Feynman starts, so \`feynman model set\` cannot check them. Pick one with /model inside Feynman and press Ctrl+S to save it as your default, or pass --model ${spec.trim()}.`);
+	}
 	const resolvedSpec = await resolveAvailableModelSpec(authPath, spec);
 	if (!resolvedSpec) {
 		const input = spec.trim().replace(/^([^/:]+):(.+)$/, "$1/$2").toLowerCase();

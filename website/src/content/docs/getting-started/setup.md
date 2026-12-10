@@ -79,6 +79,7 @@ Feynman ships with alphaXiv access, web access, document parsing, subagents, and
 
 - **memory**: preference and correction memory across research sessions
 - **hindsight**: Hindsight-backed memory; requires a Hindsight server or Hindsight Cloud account
+- **claude-agent-sdk**: Claude models on your Claude Pro/Max plan, run through Claude Code's Agent SDK; requires `feynman model login anthropic`. Pick a `claude-bridge/...` model with `/model` (see [Claude subscription models](/docs/reference/package-stack#claude-subscription-models))
 
 Skip this step and install later with `feynman packages install <preset>`; remove one with `feynman packages remove <preset>`. `feynman packages list` shows both.
 

@@ -7,6 +7,7 @@ import { buildModelStatusSnapshotFromRecords, getAvailableModelRecords, getSuppo
 import { readCurrentModelSpec } from "../model/commands.js";
 import { createModelRuntime, getModelsJsonPath } from "../model/registry.js";
 import { getConfiguredServiceTier } from "../model/service-tier.js";
+import { readPresetModelProviders } from "../pi/packages.js";
 import { findWindowsBash, validatePiInstallation, WINDOWS_BASH_MISSING_NOTICE } from "../pi/runtime.js";
 import { openGlobalSettings } from "../pi/settings.js";
 import { formatPiWebAccessDoctorLines, getPiWebAccessStatus } from "../pi/web-access.js";
@@ -51,6 +52,7 @@ export async function collectStatusSnapshot(options: DoctorOptions): Promise<Fey
 		await getSupportedModelRecords(options.authPath),
 		await getAvailableModelRecords(options.authPath),
 		await readCurrentModelSpec(options.settingsPath),
+		await readPresetModelProviders(options.settingsPath),
 	);
 	const alphaLoggedIn = isAlphaLoggedIn();
 	return {

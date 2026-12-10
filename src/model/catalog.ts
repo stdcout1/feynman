@@ -133,11 +133,14 @@ export const getSupportedModelRecords = async (authPath: string): Promise<ModelR
 
 export const chooseRecommendedModel = async (authPath: string) => recommendationFor(choosePreferredModelRecord(await getAvailableModelRecords(authPath)));
 
-export function buildModelStatusSnapshotFromRecords(supported: ModelRecord[], available: ModelRecord[], current: string | undefined): ModelStatusSnapshot {
+// presetModelProviders: providers an installed optional package registers inside Pi
+// (see OPTIONAL_PACKAGE_PRESETS). Their models are missing from `available`, so a
+// default on one of them is left for Pi to resolve instead of being reset.
+export function buildModelStatusSnapshotFromRecords(supported: ModelRecord[], available: ModelRecord[], current: string | undefined, presetModelProviders: ReadonlySet<string> = new Set()): ModelStatusSnapshot {
 	const nonProAvailable = available.filter((m) => !isProClassModel(m));
 	const availableSpecs = nonProAvailable.slice().sort(compareByResearchPreference).map(modelSpec);
 	const recommended = recommendationFor(choosePreferredModelRecord(nonProAvailable));
-	const currentValid = Boolean(current && availableSpecs.includes(current));
+	const currentValid = Boolean(current && (availableSpecs.includes(current) || (presetModelProviders.has(current.split("/")[0]!) && !isProClassModelSpec(current))));
 
 	const providerMap = new Map<string, ProviderStatus>();
 	const touch = (id: string) => {

@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
+import { shouldRunInteractiveSetup } from "../src/cli.js";
 import { buildModelStatusSnapshotFromRecords, isProClassModelSpec } from "../src/model/catalog.js";
+import { setDefaultModelSpec } from "../src/model/commands.js";
 
 test("buildModelStatusSnapshotFromRecords returns empty guidance when model is set and valid", () => {
 	const snapshot = buildModelStatusSnapshotFromRecords(
@@ -13,6 +18,43 @@ test("buildModelStatusSnapshotFromRecords returns empty guidance when model is s
 	assert.equal(snapshot.currentValid, true);
 	assert.equal(snapshot.current, "anthropic/claude-opus-4-6");
 	assert.equal(snapshot.guidance.length, 0);
+});
+
+test("buildModelStatusSnapshotFromRecords keeps a default on an installed package's model provider", () => {
+	const anthropic = [{ provider: "anthropic", id: "claude-opus-5-5" }];
+	const bridge = buildModelStatusSnapshotFromRecords(anthropic, anthropic, "claude-bridge/claude-opus-5-5", new Set(["claude-bridge"]));
+
+	assert.equal(bridge.currentValid, true);
+	assert.equal(bridge.guidance.length, 0);
+	assert.equal(buildModelStatusSnapshotFromRecords(anthropic, anthropic, "claude-bridge/claude-opus-5-5").currentValid, false);
+	assert.equal(buildModelStatusSnapshotFromRecords(anthropic, anthropic, "claude-bridge/claude-x-pro", new Set(["claude-bridge"])).currentValid, false);
+});
+
+function createAgentDir(t: test.TestContext): { authPath: string; settingsPath: string } {
+	const root = mkdtempSync(join(tmpdir(), "feynman-preset-provider-"));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	const authPath = join(root, "auth.json");
+	writeFileSync(authPath, JSON.stringify({ anthropic: { type: "api_key", key: "anthropic-test-key" } }) + "\n");
+	return { authPath, settingsPath: join(root, "settings.json") };
+}
+
+test("shouldRunInteractiveSetup keeps a default on an installed package's model provider", async (t) => {
+	const { authPath } = createAgentDir(t);
+
+	assert.equal(await shouldRunInteractiveSetup(undefined, "claude-bridge/claude-opus-5-5", true, authPath), true);
+	assert.equal(await shouldRunInteractiveSetup(undefined, "claude-bridge/claude-opus-5-5", true, authPath, new Set(["claude-bridge"])), false);
+});
+
+test("setDefaultModelSpec points installed package model providers at /model and --model", async (t) => {
+	const { authPath, settingsPath } = createAgentDir(t);
+
+	writeFileSync(settingsPath, JSON.stringify({ packages: ["npm:pi-claude-agent-sdk"] }));
+	await assert.rejects(
+		setDefaultModelSpec(settingsPath, authPath, "claude-bridge/claude-opus-5-5"),
+		/installed Pi package.*\/model inside Feynman.*--model claude-bridge\/claude-opus-5-5/,
+	);
+	writeFileSync(settingsPath, JSON.stringify({ packages: [] }));
+	await assert.rejects(setDefaultModelSpec(settingsPath, authPath, "claude-bridge/claude-opus-5-5"), /Unknown model: claude-bridge\/claude-opus-5-5/);
 });
 
 test("buildModelStatusSnapshotFromRecords emits guidance when no models are available", () => {

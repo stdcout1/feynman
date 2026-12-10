@@ -4,6 +4,10 @@ This file is the public release history for Feynman. Keep entries user-facing: w
 
 GitHub release notes are generated from the matching `## vX.Y.Z` section in this file.
 
+## Unreleased
+
+- **Optional `claude-agent-sdk` package for Claude subscription models.** `feynman packages install claude-agent-sdk` (also offered during `feynman setup`) installs the third-party [pi-claude-agent-sdk](https://github.com/pi-pod/pi-claude-agent-sdk) Pi package, which runs Claude models on your Claude Pro/Max plan through Claude Code's Agent SDK. Sign in with `feynman model login anthropic`, then pick a `claude-bridge/...` model with `/model` (Ctrl+S keeps it as your default) or pass `feynman --model claude-bridge/<model>`. Feynman no longer resets a saved default model from a provider an installed optional package registers, and `feynman model set` now explains how to pick those models instead of calling them unknown.
+
 ## v0.5.81 - 2026-12-09
 
 - **Fix CLI telemetry command/subcommand parity and clean up `.env.example`.** Derives telemetry's default command list directly from `metadata/commands.mjs` (so `feynman mcp` is recognized), allowlists `feynman packages remove` (`rm`/`uninstall`), `feynman mcp` subcommands (`add`, `remove`, `list`, `login`, `logout`, `help`), and `feynman model help`, and handles `--tui-mode`, `--session`, `--fork`, `--export`, and `-p`/`-h`/`-v` cleanly without leaking flag values into command detection. Removes the obsolete `FEYNMAN_FETCH_CACHE_DIR` and `PI_OTEL_CAPTURE_CONTENT` entries from `.env.example` and lists `FEYNMAN_SERVICE_TIER`. Thanks to @mennanov (#394).

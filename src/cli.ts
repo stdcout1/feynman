@@ -20,9 +20,9 @@ import { authenticateModelProvider, isLocalModelProvider, loginModelProvider, lo
 import { createModelRuntime } from "./model/registry.js";
 import { getConfiguredServiceTier, normalizeServiceTier, setConfiguredServiceTier } from "./model/service-tier.js";
 import { getLastPiStderr, launchPiChat, runPi } from "./pi/launch.js";
-import { installPiPackage, listOptionalPackagePresets, normalizeOptionalPackagePresetName, removePiPackage, resolvePackageSource, updatePiPackages } from "./pi/packages.js";
+import { installPiPackage, listOptionalPackagePresets, normalizeOptionalPackagePresetName, readConfiguredPackageSources, readPresetModelProviders, removePiPackage, resolvePackageSource, updatePiPackages } from "./pi/packages.js";
 import { BUNDLED_PI_PACKAGES, buildPiEnv, findWindowsBash, WINDOWS_BASH_MISSING_NOTICE, type PiRuntimeOptions } from "./pi/runtime.js";
-import { ensureFeynmanSettings, normalizeThinkingLevel, openGlobalSettings, resolveExplicitModelSpec, type ThinkingLevel } from "./pi/settings.js";
+import { ensureFeynmanSettings, normalizeThinkingLevel, resolveExplicitModelSpec, type ThinkingLevel } from "./pi/settings.js";
 import { clearSearchConfig, printSearchStatus, searchSetUsage, setSearchProvider } from "./search/commands.js";
 import { runDoctor, runStatus } from "./setup/doctor.js";
 import { setupPreviewDependencies } from "./setup/preview.js";
@@ -173,8 +173,7 @@ async function handleUpdateCommand(piOptions: PiRuntimeOptions, feynmanVersion: 
 }
 
 async function handlePackagesCommand(sub: string | undefined, args: string[], piOptions: PiRuntimeOptions): Promise<void> {
-	const { settings } = await openGlobalSettings(resolve(piOptions.feynmanAgentDir, "settings.json"));
-	const configured = new Set(settings.getPackages().map((e) => (typeof e === "string" ? e : e.source)));
+	const configured = await readConfiguredPackageSources(resolve(piOptions.feynmanAgentDir, "settings.json"));
 	const presets = listOptionalPackagePresets();
 	const presetNames = presets.map((p) => p.name).join("|");
 	if (!sub || sub === "list") {
@@ -230,9 +229,9 @@ export function resolveThinkingConfig(rawValue: string | undefined): { defaultTh
 	return { defaultThinkingLevel: explicit ?? "medium", launchThinkingLevel: explicit };
 }
 
-export async function shouldRunInteractiveSetup(explicitModelSpec: string | undefined, currentModelSpec: string | undefined, isInteractiveTerminal: boolean, authPath: string): Promise<boolean> {
+export async function shouldRunInteractiveSetup(explicitModelSpec: string | undefined, currentModelSpec: string | undefined, isInteractiveTerminal: boolean, authPath: string, presetModelProviders: ReadonlySet<string> = new Set()): Promise<boolean> {
 	if (explicitModelSpec || !isInteractiveTerminal) return false;
-	return !buildModelStatusSnapshotFromRecords(await getSupportedModelRecords(authPath), await getAuthenticatedModelRecords(authPath), currentModelSpec).currentValid;
+	return !buildModelStatusSnapshotFromRecords(await getSupportedModelRecords(authPath), await getAuthenticatedModelRecords(authPath), currentModelSpec, presetModelProviders).currentValid;
 }
 
 export async function main(): Promise<void> {
@@ -345,9 +344,14 @@ async function runMain(appRoot: string, feynmanVersion: string | undefined): Pro
 	if (mode !== undefined && mode !== "text" && mode !== "json" && mode !== "rpc") throw new Error("Unknown mode. Use text, json, or rpc.");
 	if (rawServiceTier && !explicitServiceTier) throw new Error("Unknown service tier. Use auto, default, flex, priority, or standard_only.");
 	if (explicitServiceTier) process.env.FEYNMAN_SERVICE_TIER = explicitServiceTier;
+	const presetModelProviders = await readPresetModelProviders(feynmanSettingsPath);
 	if (requestedExplicitModelSpec) {
 		if (isProClassModelSpec(requestedExplicitModelSpec)) throw new Error(`Pro-class model disabled: ${requestedExplicitModelSpec}. Choose an approved research model.`);
-		const canonical = resolveExplicitModelSpec(requestedExplicitModelSpec, await createModelRuntime(feynmanAuthPath));
+		// An installed package's provider (e.g. claude-bridge) exists only once Pi loads it; Pi rejects unknown models itself.
+		const normalizedSpec = requestedExplicitModelSpec.trim().replace(/^([^/:]+):(.+)$/, "$1/$2");
+		const canonical = presetModelProviders.has(normalizedSpec.split("/")[0]!.toLowerCase())
+			? normalizedSpec
+			: resolveExplicitModelSpec(requestedExplicitModelSpec, await createModelRuntime(feynmanAuthPath));
 		if (!canonical) throw new Error(`Unknown model: ${requestedExplicitModelSpec}. Run \`feynman model list\` to see available models.`);
 		if (isProClassModelSpec(canonical.replace(/:(off|minimal|low|medium|high|xhigh|max)$/, ""))) throw new Error(`Pro-class model disabled: ${canonical}. Choose an approved research model.`);
 		explicitModelSpec = canonical;
@@ -358,7 +362,7 @@ async function runMain(appRoot: string, feynmanVersion: string | undefined): Pro
 	const promptGiven = Boolean(promptOptions.oneShotPrompt || promptOptions.initialPrompt);
 	const isTTY = Boolean(process.stdin.isTTY && process.stdout.isTTY);
 	const failNoModel = () => { console.error(noModelMessage(promptGiven)); process.exitCode = 1; exitReason = "no_model"; };
-	if (await shouldRunInteractiveSetup(explicitModelSpec, settingsSnapshot.currentModelSpec, isTTY, feynmanAuthPath)) {
+	if (await shouldRunInteractiveSetup(explicitModelSpec, settingsSnapshot.currentModelSpec, isTTY, feynmanAuthPath, presetModelProviders)) {
 		await runSetup({ ...doctorOptions, bundledSettingsPath, defaultThinkingLevel, modelOnly: true });
 		if (!(await readCurrentModelSpec(feynmanSettingsPath))) return failNoModel();
 		settingsSnapshot = await ensureFeynmanSettings(feynmanSettingsPath, bundledSettingsPath, appRoot, defaultThinkingLevel, feynmanAuthPath);

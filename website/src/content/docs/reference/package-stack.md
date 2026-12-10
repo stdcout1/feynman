@@ -42,12 +42,26 @@ Install on demand with `feynman packages install <preset>`.
 | --- | --- | --- |
 | `@samfp/pi-memory` | `memory` | Preference and correction memory across sessions |
 | `@luxusai/pi-hindsight` | `hindsight` | Hindsight-backed long-term memory. Requires a Hindsight server or Hindsight Cloud account |
+| `pi-claude-agent-sdk` | `claude-agent-sdk` | Claude models on your Claude Pro/Max plan, run through Claude Code's Agent SDK as `claude-bridge/...` models. Requires Anthropic sign-in |
 
 To search past Feynman sessions without a package, search the session files directly:
 
 ```bash
 rg -n "protein folding" ~/.feynman/sessions
 ```
+
+### Claude subscription models
+
+The `claude-agent-sdk` preset installs the third-party [pi-claude-agent-sdk](https://github.com/pi-pod/pi-claude-agent-sdk) package, which bundles Claude Code and signs it in with your Feynman Anthropic credential (Claude Pro/Max login or an API key). Review its source before installing.
+
+```bash
+feynman packages install claude-agent-sdk
+feynman model login anthropic
+```
+
+Then pick a `claude-bridge/...` model inside Feynman with `/model`, and press Ctrl+S in the picker to keep it as your default. For one session, pass it directly: `feynman --model claude-bridge/claude-opus-5-5`. The package registers these models when Feynman starts, so `feynman model list` does not show them and `feynman model set` cannot set them.
+
+Usage counts against your Claude plan. Anthropic may still bill some requests to Extra Usage; see the package README for this and for its settings. Under Feynman, its settings file is `~/.feynman/agent/claude-bridge.json`.
 
 ## Installing and managing packages
 

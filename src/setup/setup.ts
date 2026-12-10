@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 
 import { buildModelStatusSnapshotFromRecords, getAvailableModelRecords, getSupportedModelRecords } from "../model/catalog.js";
 import { getCurrentModelSpec, runModelSetup } from "../model/commands.js";
-import { installPiPackage, listOptionalPackagePresets } from "../pi/packages.js";
+import { installPiPackage, listOptionalPackagePresets, readPresetModelProviders } from "../pi/packages.js";
 import { ensureFeynmanSettings, type ThinkingLevel } from "../pi/settings.js";
 import { getPiWebAccessStatus } from "../pi/web-access.js";
 import { PANDOC_FALLBACK_PATHS, resolveExecutable } from "../system/executables.js";
@@ -92,6 +92,7 @@ export async function runSetup(options: SetupOptions): Promise<void> {
 			await getSupportedModelRecords(options.authPath),
 			await getAvailableModelRecords(options.authPath),
 			currentModel,
+			await readPresetModelProviders(options.settingsPath),
 		);
 		printSection("Ready");
 		printInfo(`Model: ${currentModel ?? "not set"}`);

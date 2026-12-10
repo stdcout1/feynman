@@ -5,8 +5,10 @@ import { join, resolve } from "node:path";
 import test from "node:test";
 
 import {
+	getPresetModelProviders,
 	listOptionalPackagePresets,
 	normalizeOptionalPackagePresetName,
+	readPresetModelProviders,
 	resolvePackageSource,
 } from "../src/pi/packages.js";
 import { BUNDLED_PI_PACKAGES, getFeynmanPackageSources } from "../src/pi/runtime.js";
@@ -344,10 +346,25 @@ test("ensureFeynmanSettings keeps settings another process saves while it discov
 test("optional package presets map friendly names to Pi package sources", () => {
 	assert.equal(resolvePackageSource("memory"), "npm:@samfp/pi-memory");
 	assert.equal(resolvePackageSource("Hindsight"), "npm:@luxusai/pi-hindsight");
+	assert.equal(resolvePackageSource("claude-agent-sdk"), "npm:pi-claude-agent-sdk");
 	assert.equal(resolvePackageSource("session-search"), "session-search");
 	assert.equal(resolvePackageSource("npm:custom-package"), "npm:custom-package");
 	assert.equal(normalizeOptionalPackagePresetName("all-extras"), undefined);
-	assert.deepEqual(listOptionalPackagePresets().map((preset) => preset.name), ["memory", "hindsight"]);
+	assert.deepEqual(listOptionalPackagePresets().map((preset) => preset.name), ["memory", "hindsight", "claude-agent-sdk"]);
+});
+
+test("only installed optional packages contribute the Pi model provider they register", async (t) => {
+	assert.deepEqual([...getPresetModelProviders(new Set())], []);
+	assert.deepEqual([...getPresetModelProviders(new Set(["npm:@samfp/pi-memory"]))], []);
+	assert.deepEqual([...getPresetModelProviders(new Set(["npm:pi-claude-agent-sdk"]))], ["claude-bridge"]);
+
+	const root = mkdtempSync(join(tmpdir(), "feynman-preset-providers-"));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	const settingsPath = join(root, "settings.json");
+	writeFileSync(settingsPath, JSON.stringify({ packages: ["npm:@samfp/pi-memory", { source: "npm:pi-claude-agent-sdk" }] }));
+	assert.deepEqual([...(await readPresetModelProviders(settingsPath))], ["claude-bridge"]);
+	writeFileSync(settingsPath, JSON.stringify({ packages: ["npm:@samfp/pi-memory"] }));
+	assert.deepEqual([...(await readPresetModelProviders(settingsPath))], []);
 });
 
 
