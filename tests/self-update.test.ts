@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { fetchLatestFeynmanVersion, getFeynmanUpgradeLines, isNewerVersion } from "../src/system/self-update.js";
+import { fetchLatestFeynmanVersion, getFeynmanUpgradeLines, isNewerVersion, isNixStoreInstall } from "../src/system/self-update.js";
 
 test("release discovery requests the personal package registry", async (t) => {
 	const requests: unknown[] = [];
@@ -40,4 +40,18 @@ test("getFeynmanUpgradeLines points standalone bundles at the installer", () => 
 
 	const unixLines = getFeynmanUpgradeLines("0.2.59", "0.2.58", { standaloneBundle: true, platform: "darwin" });
 	assert.equal(unixLines[1], "Update the CLI itself with: curl -fsSL https://feynman.is/install | bash");
+});
+
+test("getFeynmanUpgradeLines points Nix installs at Nix instead of npm", () => {
+	const lines = getFeynmanUpgradeLines("0.2.59", "0.2.58", { standaloneBundle: false, nix: true, platform: "linux" });
+	assert.equal(lines[0], "A newer Feynman is available: 0.2.59 (installed 0.2.58).");
+	assert.match(lines[1]!, /through Nix/);
+	assert.doesNotMatch(lines[1]!, /npm install/);
+});
+
+test("isNixStoreInstall recognizes only Nix store app roots", () => {
+	assert.equal(isNixStoreInstall("/nix/store/0123abcd-feynman-0.5.81/lib/node_modules/@companion-ai/feynman"), true);
+	assert.equal(isNixStoreInstall("/usr/lib/node_modules/@companion-ai/feynman"), false);
+	assert.equal(isNixStoreInstall("/home/me/.local/share/feynman/feynman-0.5.81-linux-x64/app"), false);
+	assert.equal(isNixStoreInstall("/nix/store"), false);
 });

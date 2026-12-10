@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { constants, copyFileSync, existsSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { chmodSync, constants, copyFileSync, existsSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { getBootstrapStatePath } from "../config/paths.js";
@@ -46,6 +46,9 @@ export function ensureFeynmanAgentDir(appRoot: string, home: string, agentDir: s
 	if (!existsSync(keybindingsPath)) {
 		try {
 			copyFileSync(resolve(appRoot, ".feynman", "config", "keybindings.json"), keybindingsPath, constants.COPYFILE_EXCL);
+			// The copy keeps the source's mode, which is read-only when Feynman
+			// runs from a read-only install such as the Nix store.
+			chmodSync(keybindingsPath, 0o644);
 		} catch {
 			// Another Feynman start may be writing it (Windows reports EBUSY). Pi
 			// uses its default keys without the file, and the next start copies it.

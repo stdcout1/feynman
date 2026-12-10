@@ -19,3 +19,7 @@ experiments/*
 
 # Local agent lab notebook (see AGENTS.md); not tracked.
 /CHANGELOG.md
+
+# nix build output links
+/result
+/result-*

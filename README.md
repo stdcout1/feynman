@@ -26,13 +26,22 @@ irm https://feynman.is/install.ps1 | iex
 
 Or with npm and Node.js 22.22 or newer: `npm install -g @companion-ai/feynman`.
 
+Nix (flakes), on NixOS, Linux, or macOS:
+
+```bash
+nix run github:Companion-Inc/feynman          # try it
+nix profile add github:Companion-Inc/feynman  # install it
+```
+
+NixOS and home-manager users can import the flake's module and set `programs.feynman.enable = true;`. No setup script is needed; Feynman creates `~/.feynman` on first run.
+
 Then sign in to a model provider:
 
 ```bash
 feynman setup
 ```
 
-The [installation guide](https://feynman.is/docs/getting-started/installation) covers pinned versions, uninstalling, and the skills-only bundle for Codex and OpenCode. The [setup guide](https://feynman.is/docs/getting-started/setup) covers local models and editors such as Zed.
+The [installation guide](https://feynman.is/docs/getting-started/installation) covers pinned versions, NixOS and home-manager modules, uninstalling, and the skills-only bundle for Codex and OpenCode. The [setup guide](https://feynman.is/docs/getting-started/setup) covers local models and editors such as Zed.
 
 ## Use
 

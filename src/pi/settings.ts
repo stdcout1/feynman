@@ -98,7 +98,10 @@ function prepareSubagentDefaults(settingsPath: string) {
 function packageSourceName(source: string): string | undefined {
 	if (source.startsWith("npm:")) return source.slice(4).match(/^(@?[^@]+)/)?.[1];
 	const manifestPath = join(source, "package.json");
-	try { return existsSync(manifestPath) ? (JSON.parse(readFileSync(manifestPath, "utf8")) as { name?: string }).name : undefined; } catch { return undefined; }
+	try { if (existsSync(manifestPath)) return (JSON.parse(readFileSync(manifestPath, "utf8")) as { name?: string }).name; } catch { return undefined; }
+	// An install that is gone, such as a garbage-collected Nix store path, is
+	// named by its node_modules path so its stale entry is still replaced.
+	return source.match(/[\\/]node_modules[\\/]((?:@[^\\/]+[\\/])?[^\\/]+)[\\/]*$/)?.[1]?.replace("\\", "/");
 }
 
 export function reconcileFeynmanPackages(packages: unknown, appRoot: string): PackageSource[] {

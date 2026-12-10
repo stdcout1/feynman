@@ -103,6 +103,30 @@ test("pinned core packages from older releases become the bundled packages; the 
 	]);
 });
 
+test("core package paths from a removed install, such as a garbage-collected Nix store path, are replaced; missing custom paths stay", async (t) => {
+	const root = mkdtempSync(join(tmpdir(), "feynman-settings-removed-install-"));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	const settingsPath = join(root, "settings.json");
+	const goneApp = "/nix/store/00000000000000000000000000000000-feynman-0.5.0/lib/node_modules/@companion-ai/feynman";
+	const goneCustom = join(root, "gone", "my-pi-tools");
+	writeFileSync(join(root, "auth.json"), "{}\n");
+	writeFileSync(settingsPath, JSON.stringify({
+		packages: [
+			goneApp,
+			...BUNDLED_PI_PACKAGES.map((name) => `${goneApp}/node_modules/${name}`),
+			goneCustom,
+			"/nix/store/00000000000000000000000000000000-custom/lib/node_modules/@example/pi-tools",
+		],
+	}));
+	await ensureFeynmanSettings(settingsPath, bundledSettingsPath, appRoot, "medium", join(root, "auth.json"));
+
+	assert.deepEqual(JSON.parse(readFileSync(settingsPath, "utf8")).packages, [
+		...getFeynmanPackageSources(appRoot),
+		goneCustom,
+		"/nix/store/00000000000000000000000000000000-custom/lib/node_modules/@example/pi-tools",
+	]);
+});
+
 test("user-level ~/.agents definitions cannot replace Feynman's agents unless the user opts in", async (t) => {
 	const root = mkdtempSync(join(tmpdir(), "feynman-settings-agent-dirs-"));
 	t.after(() => rmSync(root, { recursive: true, force: true }));

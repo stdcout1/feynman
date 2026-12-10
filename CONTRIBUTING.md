@@ -17,6 +17,7 @@ Feynman is a research-first CLI built on Pi and alphaXiv. This guide is for huma
 - Bundled Pi subagent prompts: `.feynman/agents/`
 - Docs site: `website/`
 - Build/release scripts: `scripts/`
+- Nix flake, package, and NixOS/home-manager modules: `flake.nix`, `nix/`
 - Generated research artifacts: `outputs/`, `papers/`, `notes/`
 
 If you need to change how bundled subagents behave, edit `.feynman/agents/*.md`. Do not duplicate that behavior in `AGENTS.md`.
@@ -88,7 +89,19 @@ npm run build
   - `package.json`
   - `website/package.json`
   - `scripts/check-node-version.mjs`
+  - `nix/package.nix` (`nodejs_24`)
   - install docs in `README.md` and `website/src/content/docs/getting-started/installation.md`
+
+### Nix package
+
+`nix develop` provides Node.js 24 and `prefetch-npm-deps`. The Nix build fetches npm dependencies from `package-lock.json` by a fixed hash, so any lockfile change, including dependency bumps, must also update `npmDepsHash` in `nix/package.nix`:
+
+```bash
+nix develop -c prefetch-npm-deps package-lock.json
+nix flake check
+```
+
+`nix flake check` builds the package, then starts it from an empty home with the package read-only in the Nix store and no network, and runs `scripts/check-pi-rpc.mjs` against it. Flakes only see files tracked by git, so `git add` new files before building.
 
 ### Website deployment
 

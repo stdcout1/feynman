@@ -1,6 +1,6 @@
 ---
 title: Installation
-description: Install Feynman on macOS, Linux, or Windows with curl, PowerShell, or npm.
+description: Install Feynman on macOS, Linux, or Windows with curl, PowerShell, npm, or Nix.
 section: Getting Started
 order: 1
 ---
@@ -46,6 +46,49 @@ npm uninstall -g @advaitpaliwal/feynman
 npm install -g @companion-ai/feynman
 ```
 
+## Nix and NixOS
+
+The repository is a Nix flake for Linux and macOS (x86_64 and arm64). The package builds with its own Node.js 24 and all of Feynman's Pi packages, so there is no installer or setup script to run; Feynman creates `~/.feynman` the first time it starts, as with the other installs.
+
+To try it without installing:
+
+```bash
+nix run github:Companion-Inc/feynman
+```
+
+To install it into your user profile (`nix profile install` on older Nix versions):
+
+```bash
+nix profile add github:Companion-Inc/feynman
+```
+
+To pin a release, add its tag to the flake reference: `github:Companion-Inc/feynman/v<version>`. Releases from before Nix support have no flake.
+
+On **NixOS**, add the flake as an input and enable the module:
+
+```nix
+{
+  inputs.feynman.url = "github:Companion-Inc/feynman";
+
+  outputs = { nixpkgs, feynman, ... }: {
+    nixosConfigurations.my-host = nixpkgs.lib.nixosSystem {
+      modules = [
+        feynman.nixosModules.default
+        {
+          programs.feynman.enable = true;
+          # Optional: pandoc for rendering artifacts, as `feynman setup preview` installs elsewhere.
+          programs.feynman.preview.enable = true;
+        }
+      ];
+    };
+  };
+}
+```
+
+With **home-manager**, import `feynman.homeModules.default` and set the same `programs.feynman` options in your home configuration. To build Feynman against your own nixpkgs instead of the flake's pinned one, add `feynman.overlays.default` to `nixpkgs.overlays` and use `pkgs.feynman`.
+
+Optional Pi packages (`feynman packages install`) still install into `~/.feynman/agent/npm` at runtime, using the npm that ships with the package.
+
 ## Updating
 
 Rerun the installer you originally used to get the latest tagged release. For npm installs:
@@ -53,6 +96,8 @@ Rerun the installer you originally used to get the latest tagged release. For np
 ```bash
 npm install -g @companion-ai/feynman@latest
 ```
+
+For Nix, run `nix profile upgrade feynman`, or `nix flake update feynman` in the flake that uses it as an input.
 
 `feynman update` only updates optional Pi packages you installed with `feynman packages install`. The core packages update with Feynman itself.
 
@@ -103,6 +148,8 @@ For npm installs:
 npm uninstall -g @companion-ai/feynman
 ```
 
+For Nix, run `nix profile remove feynman`, or remove `programs.feynman` from your NixOS or home-manager configuration. Your `~/.feynman` stays until you delete it.
+
 ## Skills only
 
 To install only Feynman's research skills, without the terminal app, into `~/.codex/skills/feynman` for Codex:
@@ -129,6 +176,21 @@ irm https://feynman.is/install-skills.ps1 | iex
 ```
 
 These installers copy the `skills/` and `prompts/` trees plus `AGENTS.md` and `CONTRIBUTING.md`. They do not install the Feynman terminal, its Node.js runtime, or Pi packages.
+
+With home-manager, the flake's module installs the same files declaratively, into `~/.codex/skills/feynman` by default:
+
+```nix
+programs.feynman.skills.enable = true;
+# To install them elsewhere, give a path relative to your home directory:
+# programs.feynman.skills.directory = ".agents/skills/feynman";
+```
+
+For a repo-local copy without home-manager, copy the flake's `feynman-skills` package:
+
+```bash
+cp -R "$(nix build --no-link --print-out-paths github:Companion-Inc/feynman#feynman-skills)" .agents/skills/feynman
+chmod -R u+w .agents/skills/feynman
+```
 
 ## After installing
 

@@ -1,0 +1,74 @@
+{
+  self,
+  nixpkgs,
+  pkgs,
+}:
+
+let
+  inherit (pkgs) lib;
+  inherit (pkgs.stdenv.hostPlatform) system;
+  inherit (self.packages.${system}) feynman feynman-skills;
+  appRoot = "${feynman}/lib/node_modules/@companion-ai/feynman";
+in
+{
+  inherit feynman feynman-skills;
+
+  # A first run of the built package with an empty HOME, the package read-only
+  # in the store, and no network, as a new user would start it: no setup
+  # script runs first.
+  first-run =
+    pkgs.runCommand "feynman-first-run-check"
+      {
+        nativeBuildInputs = [
+          feynman
+          pkgs.nodejs_24
+          pkgs.jq
+        ];
+      }
+      ''
+        export HOME=$(mktemp -d) FEYNMAN_TELEMETRY=off PI_OFFLINE=1
+
+        test "$(feynman --version)" = ${lib.escapeShellArg feynman.version}
+        feynman --help > /dev/null
+        feynman status
+
+        # User state lands in ~/.feynman and stays editable.
+        test -w $HOME/.feynman/agent/keybindings.json
+        test -w $HOME/.feynman/agent/settings.json
+        # Pi loads Feynman and its bundled Pi packages straight from the store,
+        # so nothing is installed at runtime.
+        jq -e --arg root ${appRoot} \
+          '.packages | length == 5 and all(startswith($root))' \
+          $HOME/.feynman/agent/settings.json
+
+        # Stock Pi in RPC mode registers every Feynman prompt, skill, and
+        # extension plus the bundled Pi packages, with empty stderr.
+        node ${appRoot}/scripts/check-pi-rpc.mjs
+
+        touch $out
+      '';
+}
+// lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+  # The NixOS module installs the package, and pandoc when preview is enabled.
+  nixos-module =
+    let
+      nixos = nixpkgs.lib.nixosSystem {
+        modules = [
+          self.nixosModules.default
+          {
+            nixpkgs.hostPlatform = system;
+            boot.isContainer = true;
+            system.stateVersion = lib.trivial.release;
+            programs.feynman = {
+              enable = true;
+              preview.enable = true;
+            };
+          }
+        ];
+      };
+      installed = map (p: p.outPath) nixos.config.environment.systemPackages;
+    in
+    assert lib.elem feynman.outPath installed;
+    assert lib.elem nixos.pkgs.pandoc.outPath installed;
+    pkgs.runCommand "feynman-nixos-module-check" { } "touch $out";
+}

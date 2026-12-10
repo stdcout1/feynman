@@ -15,7 +15,7 @@ Check for pandoc, or install it:
 feynman setup preview
 ```
 
-If pandoc is missing, this installs it with Homebrew on macOS, `winget` on Windows, or `apt-get` on Linux. If none of those is available or the install fails, install pandoc manually from [pandoc.org](https://pandoc.org/installing.html). `feynman doctor` and `feynman status` report whether pandoc is found.
+If pandoc is missing, this installs it with Homebrew on macOS, `winget` on Windows, or `apt-get` on Linux. If none of those is available or the install fails, install pandoc manually from [pandoc.org](https://pandoc.org/installing.html). With the NixOS or home-manager module, set `programs.feynman.preview.enable = true;` instead. `feynman doctor` and `feynman status` report whether pandoc is found.
 
 ## Rendering
 

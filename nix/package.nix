@@ -1,0 +1,112 @@
+{
+  lib,
+  stdenv,
+  buildNpmPackage,
+  nodejs_24,
+  autoPatchelfHook,
+  libxcb,
+  versionCheckHook,
+}:
+
+let
+  packageJson = lib.importJSON ../package.json;
+in
+buildNpmPackage {
+  pname = "feynman";
+  inherit (packageJson) version;
+
+  # Only what `npm run build` and `npm pack` read; docs, tests, and the website
+  # stay out so editing them does not rebuild the package.
+  src = lib.fileset.toSource {
+    root = ../.;
+    fileset = lib.fileset.unions [
+      ../package.json
+      ../package-lock.json
+      ../tsconfig.json
+      ../tsconfig.build.json
+      ../.nvmrc
+      ../.env.example
+      ../AGENTS.md
+      ../CONTRIBUTING.md
+      ../README.md
+      ../RELEASES.md
+      ../logo.mjs
+      ../logo.d.mts
+      ../bin
+      ../src
+      ../metadata
+      ../extensions
+      ../prompts
+      ../skills
+      ../scripts
+      ../.feynman/agents
+      ../.feynman/config
+      ../.feynman/themes
+      ../.feynman/settings.json
+      ../.feynman/SYSTEM.md
+    ];
+  };
+
+  # .nvmrc pins Node 24 for releases; package.json requires >=22.22.0.
+  nodejs = nodejs_24;
+
+  # Hash of the npm dependency cache fetched from package-lock.json. Refresh it
+  # after any lockfile change with `prefetch-npm-deps package-lock.json`
+  # (in `nix develop`), or build once and copy the hash Nix reports.
+  npmDepsHash = "sha256-CqQ456qHsGeJhwqyf/Z5mh2nGALtaIma6K0wUZCsbqw=";
+
+  # The release bundles install with `npm ci --ignore-scripts` too: no runtime
+  # dependency needs an install script (the root `preinstall` only checks the
+  # Node version, which `nodejs` above fixes).
+  npmRebuildFlags = [ "--ignore-scripts" ];
+  # `prepack` would delete dist/ and rebuild it; the build phase already did.
+  npmPackFlags = [ "--ignore-scripts" ];
+
+  # Prebuilt Node addons: pi-docparser's LiteParse links libstdc++, and Pi's
+  # X11 clipboard reader (used for image paste when DISPLAY is set) links
+  # libxcb.
+  nativeBuildInputs = lib.optionals stdenv.hostPlatform.isLinux [ autoPatchelfHook ];
+  buildInputs = lib.optionals stdenv.hostPlatform.isLinux [
+    stdenv.cc.cc.lib
+    libxcb
+  ];
+
+  # npm also installs LiteParse's musl build on Linux; Nix's Node uses glibc, so
+  # it is never loaded and its libc++/musl dependencies do not exist here.
+  postInstall = lib.optionalString stdenv.hostPlatform.isGnu ''
+    rm -rf $out/lib/node_modules/@companion-ai/feynman/node_modules/@llamaindex/liteparse-linux-*-musl
+  '';
+
+  # Pi installs optional packages (`feynman packages install`) with npm, and
+  # the agent-dir `feynman` shim falls back to `node` on PATH. Suffix keeps any
+  # user-chosen Node first.
+  makeWrapperArgs = [
+    "--suffix"
+    "PATH"
+    ":"
+    (lib.makeBinPath [ nodejs_24 ])
+  ];
+
+  doInstallCheck = true;
+  nativeInstallCheckInputs = [ versionCheckHook ];
+  versionCheckProgramArg = "--version";
+
+  meta = {
+    description = "Open source AI research agent";
+    longDescription = ''
+      Feynman is a research agent for literature reviews, deep research,
+      paper audits, and replications. It runs on the Pi coding agent with
+      bundled research tools, prompts, skills, and subagents.
+    '';
+    homepage = "https://feynman.is";
+    changelog = "https://github.com/Companion-Inc/feynman/blob/v${packageJson.version}/RELEASES.md";
+    license = lib.licenses.mit;
+    mainProgram = "feynman";
+    platforms = [
+      "x86_64-linux"
+      "aarch64-linux"
+      "x86_64-darwin"
+      "aarch64-darwin"
+    ];
+  };
+}

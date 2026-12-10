@@ -29,7 +29,7 @@ import { setupPreviewDependencies } from "./setup/preview.js";
 import { noModelMessage } from "./setup/prompts.js";
 import { handleSkillsCommand } from "./setup/scientific-skills.js";
 import { runSetup } from "./setup/setup.js";
-import { fetchLatestFeynmanVersion, getFeynmanUpgradeLines, isNewerVersion } from "./system/self-update.js";
+import { fetchLatestFeynmanVersion, getFeynmanUpgradeLines, isNewerVersion, isNixStoreInstall } from "./system/self-update.js";
 import { captureTelemetryEvent, captureTelemetryException, getCliTelemetryMetadata, initializePostHogTelemetry, shutdownPostHogTelemetry, telemetryErrorProperties, telemetryFirstRunNotice } from "./telemetry/posthog.js";
 import { ASH, printAsciiHeader, printInfo, printPanel, printSection, RESET, SAGE } from "./ui/terminal.js";
 
@@ -168,7 +168,7 @@ async function handleUpdateCommand(piOptions: PiRuntimeOptions, feynmanVersion: 
 		const latest = await latestPromise;
 		if (feynmanVersion && latest && isNewerVersion(latest, feynmanVersion)) {
 			const standaloneBundle = existsSync(resolve(piOptions.appRoot, "..", "node"));
-			for (const line of getFeynmanUpgradeLines(latest, feynmanVersion, { standaloneBundle })) console.log(line);
+			for (const line of getFeynmanUpgradeLines(latest, feynmanVersion, { standaloneBundle, nix: isNixStoreInstall(piOptions.appRoot) })) console.log(line);
 		}
 	}
 }

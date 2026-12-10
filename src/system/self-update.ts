@@ -33,12 +33,21 @@ export async function fetchLatestFeynmanVersion(timeoutMs = 5000): Promise<strin
 	}
 }
 
+// Nix installs are immutable store paths; npm and the installers cannot update them.
+export const isNixStoreInstall = (appRoot: string): boolean => /^\/nix\/store\/[^/]+\//.test(appRoot);
+
 export function getFeynmanUpgradeLines(
 	latestVersion: string,
 	currentVersion: string,
-	options: { standaloneBundle: boolean; platform?: NodeJS.Platform },
+	options: { standaloneBundle: boolean; nix?: boolean; platform?: NodeJS.Platform },
 ): string[] {
 	const platform = options.platform ?? process.platform;
+	if (options.nix) {
+		return [
+			`A newer Feynman is available: ${latestVersion} (installed ${currentVersion}).`,
+			"Update the CLI itself through Nix: update the flake input that provides it, or run `nix profile upgrade feynman`.",
+		];
+	}
 	const upgradeCommand = options.standaloneBundle
 		? platform === "win32"
 			? "irm https://feynman.is/install.ps1 | iex"
