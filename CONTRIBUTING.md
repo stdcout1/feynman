@@ -101,6 +101,8 @@ nix develop -c prefetch-npm-deps package-lock.json
 nix flake check
 ```
 
+The package also fetches the K-Dense scientific skills by a fixed hash, so moving the pin with `scripts/update-scientific-skills.mjs` must also update the `hash` of `scientificSkills` in `nix/package.nix`. Run `nix build .#feynman.scientificSkills`; on a mismatch, copy the `got:` hash it prints.
+
 `nix flake check` builds the package, then starts it from an empty home with the package read-only in the Nix store and no network, and runs `scripts/check-pi-rpc.mjs` against it. Flakes only see files tracked by git, so `git add` new files before building.
 
 ### Website deployment

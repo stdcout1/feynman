@@ -41,6 +41,14 @@ in
           '.packages | length == 5 and all(startswith($root))' \
           $HOME/.feynman/agent/settings.json
 
+        # The bundled K-Dense scientific skills count as installed without
+        # `feynman skills sync`; sync and remove leave the store copy alone and
+        # need neither git nor network.
+        feynman skills status | grep -F 'bundled with this install'
+        feynman skills sync | grep -F 'Nothing to download'
+        feynman skills remove | grep -F 'comes with this install and stays'
+        test ! -e $HOME/.feynman/agent/scientific-skills
+
         # Stock Pi in RPC mode registers every Feynman prompt, skill, and
         # extension plus the bundled Pi packages, with empty stderr.
         node ${appRoot}/scripts/check-pi-rpc.mjs

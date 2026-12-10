@@ -78,9 +78,10 @@ export async function runSetup(options: SetupOptions): Promise<void> {
 				"alphaXiv login skipped",
 			);
 			const skillsPaths = { appRoot: options.appRoot, agentDir: dirname(options.settingsPath) };
+			const skillsInstall = getScientificSkillsStatus(skillsPaths).install;
 			await maybeConfirmAction(
-				getScientificSkillsStatus(skillsPaths).install.installed,
-				"Scientific skills already downloaded.",
+				skillsInstall.installed,
+				skillsInstall.bundled ? "Scientific skills come with this install." : "Scientific skills already downloaded.",
 				"Download the K-Dense scientific skills (about 8 MB from GitHub at a pinned commit) so Feynman can add relevant ones to each task?",
 				"Skipping scientific skills; run `feynman skills sync` later.",
 				() => downloadScientificSkills(skillsPaths),

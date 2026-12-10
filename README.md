@@ -33,7 +33,7 @@ nix run github:Companion-Inc/feynman          # try it
 nix profile add github:Companion-Inc/feynman  # install it
 ```
 
-NixOS and home-manager users can import the flake's module and set `programs.feynman.enable = true;`. No setup script is needed; Feynman creates `~/.feynman` on first run.
+NixOS and home-manager users can import the flake's module and set `programs.feynman.enable = true;`. No setup script is needed; Feynman creates `~/.feynman` on first run, and the scientific skills come with the package, so `feynman skills sync` is not needed.
 
 Then sign in to a model provider:
 

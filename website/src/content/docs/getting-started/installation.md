@@ -87,7 +87,9 @@ On **NixOS**, add the flake as an input and enable the module:
 
 With **home-manager**, import `feynman.homeModules.default` and set the same `programs.feynman` options in your home configuration. To build Feynman against your own nixpkgs instead of the flake's pinned one, add `feynman.overlays.default` to `nixpkgs.overlays` and use `pkgs.feynman`.
 
-Optional Pi packages (`feynman packages install`) still install into `~/.feynman/agent/npm` at runtime, using the npm that ships with the package.
+The package includes the K-Dense [scientific skills](/docs/tools/scientific-skills) at Feynman's pinned commit, so `feynman skills sync` is not needed; `feynman skills status` reports them as bundled with this install.
+
+Optional Pi packages (`feynman packages install`) still install into `~/.feynman/agent/npm` at runtime, using the npm that ships with the package. The `claude-agent-sdk` package downloads a prebuilt Claude Code binary that runs on NixOS only with `programs.nix-ld.enable = true;`. Without nix-ld, point it at a Nix-installed `claude` by setting `provider.pathToClaudeCodeExecutable` in `~/.feynman/agent/claude-bridge.json`.
 
 ## Updating
 

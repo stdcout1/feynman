@@ -104,7 +104,7 @@ export function registerScientificSkills(
 				return setStatus(ctx, undefined);
 			}
 			const catalog = readScientificSkillsCatalog(appRoot);
-			const install = readScientificSkillsInstall(agentDir(), catalog);
+			const install = readScientificSkillsInstall(agentDir(), catalog, env);
 			if (!install.installed) {
 				last = { state: "not-installed" };
 				return setStatus(ctx, undefined);
@@ -141,12 +141,12 @@ export function registerScientificSkills(
 			if (arg) return ctx.ui.notify("Usage: /skills [on|off]", "error");
 			const config = readScientificSkillsConfig(settingsPath(), env);
 			const catalog = readScientificSkillsCatalog(appRoot);
-			const install = readScientificSkillsInstall(agentDir(), catalog);
+			const install = readScientificSkillsInstall(agentDir(), catalog, env);
 			ctx.ui.notify(
 				[
 					`Scientific skills: ${config.enabled ? "on" : `off (${config.disabledBy === "env" ? "FEYNMAN_SCIENTIFIC_SKILLS" : "settings"})`}`,
 					install.installed
-						? `Catalog: ${catalog.skills.length} K-Dense skills at ${catalog.source.commit.slice(0, 7)}, downloaded`
+						? `Catalog: ${catalog.skills.length} K-Dense skills at ${catalog.source.commit.slice(0, 7)}, ${install.bundled ? "bundled with this install" : "downloaded"}`
 						: "Catalog: not downloaded. Run `feynman skills sync` to enable injection.",
 					`Limits: up to ${config.maxSkills} skills per task, minimum score ${config.minScore}${config.exclude.length ? `, excluding ${config.exclude.join(", ")}` : ""}`,
 					...describeLastRun(last),

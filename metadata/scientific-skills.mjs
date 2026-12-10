@@ -4,7 +4,9 @@
 // The catalog (metadata/scientific-skills.json) is generated from one pinned
 // upstream commit by scripts/update-scientific-skills.mjs. Skill bodies are not
 // vendored: `feynman skills sync` fetches the routable skill directories at that
-// same commit into <agentDir>/scientific-skills/<commit>/.
+// same commit into <agentDir>/scientific-skills/<commit>/. A read-only copy
+// prepared at build time (the Nix package) can stand in for that download via
+// FEYNMAN_SCIENTIFIC_SKILLS_DIR.
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -13,6 +15,7 @@ import { dirname, join, resolve } from "node:path";
 export const SCIENTIFIC_SKILLS_SETTINGS_KEY = "scientificSkills";
 export const SCIENTIFIC_SKILLS_DEFAULTS = Object.freeze({ enabled: true, maxSkills: 3, minScore: 10 });
 export const SCIENTIFIC_SKILLS_MAX_SKILLS_LIMIT = 5;
+export const SCIENTIFIC_SKILLS_DIR_ENV = "FEYNMAN_SCIENTIFIC_SKILLS_DIR";
 
 const DISABLED_VALUES = new Set(["0", "false", "no", "off", "disabled"]);
 const SKILL_NAME = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -56,20 +59,34 @@ export function getScientificSkillPath(installDir, name) {
 	return join(installDir, "skills", name, "SKILL.md");
 }
 
-// A completed sync writes the marker last, so a marker for the pinned commit
-// means every routable skill directory is on disk.
-export function readScientificSkillsInstall(agentDir, catalog) {
-	const dir = getScientificSkillsInstallDir(agentDir, catalog.source.commit);
-	let marker;
+function readInstallMarker(dir) {
 	try {
-		marker = JSON.parse(readFileSync(join(dir, INSTALL_MARKER), "utf8"));
-	} catch {}
-	const installed = marker?.commit === catalog.source.commit;
+		return JSON.parse(readFileSync(join(dir, INSTALL_MARKER), "utf8"));
+	} catch {
+		return undefined;
+	}
+}
+
+// A completed sync writes the marker last, so a marker for the pinned commit
+// means every routable skill directory is on disk. A bundled copy named by
+// FEYNMAN_SCIENTIFIC_SKILLS_DIR carries the same marker; it is used only when
+// it matches the pinned commit, and sync and remove never write to it.
+export function readScientificSkillsInstall(agentDir, catalog, env = process.env) {
 	let otherCommits = [];
 	try {
 		otherCommits = readdirSync(getScientificSkillsRoot(agentDir)).filter((entry) => COMMIT.test(entry) && entry !== catalog.source.commit);
 	} catch {}
-	return { installed, dir, skillCount: installed ? marker.skillCount : 0, otherCommits };
+	const bundledDir = env[SCIENTIFIC_SKILLS_DIR_ENV]?.trim();
+	if (bundledDir) {
+		const marker = readInstallMarker(bundledDir);
+		if (marker?.commit === catalog.source.commit) {
+			return { installed: true, bundled: true, dir: resolve(bundledDir), skillCount: marker.skillCount, otherCommits };
+		}
+	}
+	const dir = getScientificSkillsInstallDir(agentDir, catalog.source.commit);
+	const marker = readInstallMarker(dir);
+	const installed = marker?.commit === catalog.source.commit;
+	return { installed, bundled: false, dir, skillCount: installed ? marker.skillCount : 0, otherCommits };
 }
 
 function readSettingsObject(settingsPath) {
@@ -173,12 +190,12 @@ export async function fetchPinnedSparseCheckout({ repository, commit, patterns, 
 	await runGit(git, ["-c", "advice.detachedHead=false", "checkout", "-q", "FETCH_HEAD"], targetDir, timeoutMs);
 }
 
-export async function syncScientificSkills({ agentDir, catalog, git, fetchCheckout = fetchPinnedSparseCheckout }) {
-	const current = readScientificSkillsInstall(agentDir, catalog);
+export async function syncScientificSkills({ agentDir, catalog, git, fetchCheckout = fetchPinnedSparseCheckout, env = process.env }) {
+	const current = readScientificSkillsInstall(agentDir, catalog, env);
 	const root = getScientificSkillsRoot(agentDir);
 	if (current.installed) {
 		removeOtherCommits(root, current.otherCommits);
-		return { dir: current.dir, skillCount: current.skillCount, alreadyInstalled: true };
+		return { dir: current.dir, skillCount: current.skillCount, alreadyInstalled: true, bundled: current.bundled };
 	}
 	const names = catalog.skills.map((skill) => skill.name);
 	const tempDir = join(root, `.tmp-${randomUUID()}`);
@@ -201,7 +218,7 @@ export async function syncScientificSkills({ agentDir, catalog, git, fetchChecko
 		throw error;
 	}
 	removeOtherCommits(root, current.otherCommits);
-	return { dir: current.dir, skillCount: names.length, alreadyInstalled: false };
+	return { dir: current.dir, skillCount: names.length, alreadyInstalled: false, bundled: false };
 }
 
 function removeOtherCommits(root, commits) {

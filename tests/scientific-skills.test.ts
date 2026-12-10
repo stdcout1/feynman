@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
@@ -27,7 +27,7 @@ import {
 } from "../extensions/research-tools/scientific-skills.js";
 import { buildSkillIndex, selectSkills, taskTextFromInput } from "../extensions/research-tools/scientific-skills-select.js";
 import { registerResearchTelemetry, type ResearchTelemetryClient } from "../extensions/research-tools/telemetry.js";
-import { formatScientificSkillsStatus } from "../src/setup/scientific-skills.js";
+import { downloadScientificSkills, formatScientificSkillsStatus, handleSkillsCommand } from "../src/setup/scientific-skills.js";
 
 const appRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const catalog = readScientificSkillsCatalog(appRoot);
@@ -373,4 +373,64 @@ test("CLI status line reports both the on/off state and whether the skills are d
 	await syncScientificSkills({ agentDir, catalog, fetchCheckout: fakeCheckout().fetchCheckout });
 	setScientificSkillsEnabled(join(agentDir, "settings.json"), false);
 	assert.equal(formatScientificSkillsStatus(paths, {}), `off (settings), ${catalog.skills.length} K-Dense skills at ${catalog.source.commit.slice(0, 7)}`);
+});
+
+// The layout the Nix package builds: the pinned skills plus the install marker,
+// read-only like the Nix store.
+function bundledCopy(commit = catalog.source.commit) {
+	const dir = mkdtempSync(join(tmpdir(), "feynman-sci-bundled-"));
+	for (const skill of catalog.skills) {
+		mkdirSync(join(dir, "skills", skill.name), { recursive: true });
+		writeFileSync(join(dir, "skills", skill.name, "SKILL.md"), `---\nname: ${skill.name}\n---\n`);
+	}
+	writeFileSync(join(dir, ".feynman-scientific-skills.json"), JSON.stringify({ commit, repository: catalog.source.repository, skillCount: catalog.skills.length }));
+	chmodSync(join(dir, "skills"), 0o555);
+	chmodSync(dir, 0o555);
+	return dir;
+}
+
+function removeBundledCopy(dir: string) {
+	chmodSync(dir, 0o755);
+	chmodSync(join(dir, "skills"), 0o755);
+	rmSync(dir, { recursive: true, force: true });
+}
+
+test("a bundled read-only copy at the pinned commit is used without downloading or writing to it", { skip: process.platform === "win32" }, async (t) => {
+	const agentDir = mkdtempSync(join(tmpdir(), "feynman-sci-bundled-home-"));
+	const bundled = bundledCopy();
+	const stale = bundledCopy("0".repeat(40));
+	t.after(() => {
+		removeBundledCopy(bundled);
+		removeBundledCopy(stale);
+	});
+	const env = { FEYNMAN_SCIENTIFIC_SKILLS_DIR: bundled };
+	const before = readdirSync(bundled).sort();
+
+	const install = readScientificSkillsInstall(agentDir, catalog, env);
+	assert.deepEqual([install.installed, install.bundled, install.dir, install.skillCount], [true, true, bundled, catalog.skills.length]);
+	assert.equal(readScientificSkillsInstall(agentDir, catalog, { FEYNMAN_SCIENTIFIC_SKILLS_DIR: stale }).installed, false, "a copy for another commit is ignored");
+	assert.equal(readScientificSkillsInstall(agentDir, catalog, {}).installed, false);
+
+	const { calls, fetchCheckout } = fakeCheckout();
+	const synced = await syncScientificSkills({ agentDir, catalog, fetchCheckout, env });
+	assert.deepEqual([synced.alreadyInstalled, synced.bundled, synced.dir], [true, true, bundled]);
+	assert.equal(calls.length, 0, "nothing is downloaded");
+	assert.ok(!existsSync(join(agentDir, "scientific-skills")));
+
+	const paths = { appRoot, agentDir };
+	assert.equal(formatScientificSkillsStatus(paths, env), `on, ${catalog.skills.length} K-Dense skills at ${catalog.source.commit.slice(0, 7)} (bundled with this install)`);
+	assert.match(await downloadScientificSkills(paths, env), /come with this install.*Nothing to download/);
+	const printed: string[] = [];
+	t.mock.method(console, "log", (line: string) => printed.push(line));
+	await handleSkillsCommand("remove", paths, env);
+	t.mock.restoreAll();
+	assert.match(printed.join("\n"), /comes with this install and stays/);
+	assert.deepEqual(readdirSync(bundled).sort(), before);
+	assert.ok(existsSync(getScientificSkillPath(bundled, "scanpy")));
+
+	const { pi, handlers } = fakePi();
+	registerScientificSkills(pi, { appRoot, agentDir: () => agentDir, env });
+	const event = startEvent(POSITIVE_CASES[0]![0]);
+	handlers.get("before_agent_start")![0]!(event, fakeCtx().ctx);
+	assert.ok(event.systemPromptOptions.sections?.[SCIENTIFIC_SKILLS_SECTION]?.includes(getScientificSkillPath(bundled, "scanpy")));
 });

@@ -95,6 +95,7 @@ Feynman reads these environment variables. `FEYNMAN_MODEL`, `FEYNMAN_THINKING`, 
 | `CROSSREF_MAILTO` | Your email, sent to Crossref so requests use its faster polite pool (3 per second instead of 1) |
 | `NCBI_API_KEY` | Optional NCBI E-utilities key; NCBI allows 10 requests per second with a key instead of 3 |
 | `FEYNMAN_SCIENTIFIC_SKILLS` | Set to `off` to stop adding [scientific skills](/docs/tools/scientific-skills) to tasks for this run |
+| `FEYNMAN_SCIENTIFIC_SKILLS_DIR` | A read-only copy of the scientific skills at Feynman's pinned commit, used instead of `feynman skills sync`; the Nix package sets it |
 | `FEYNMAN_TELEMETRY` | Set to `off` to disable all Feynman telemetry (`DO_NOT_TRACK=1` also works) |
 
 ## Telemetry

@@ -15,6 +15,8 @@ feynman skills sync
 
 `feynman setup` offers the same download. It uses `git` to fetch only the skill directories Feynman can route to from one pinned upstream commit (about 8 MB to download, 25 MB on disk) into `~/.feynman/agent/scientific-skills/<commit>/`. Nothing is downloaded while you work: matching runs locally against a catalog that ships with Feynman. When a Feynman update moves the pin, injection pauses until you run `feynman skills sync` again, and `feynman status` shows that the skills are not downloaded.
 
+The [Nix package](/docs/getting-started/installation#nix-and-nixos) includes the skills at the pinned commit, so there is nothing to download and each Feynman update brings the matching skills. `feynman skills status` reports them as bundled with this install, `sync` has nothing to do, and `remove` leaves the read-only copy in place; use `feynman skills off` to stop injection.
+
 | Command | Description |
 | --- | --- |
 | `feynman skills status` | Show whether injection is on, the pinned commit, and the limits |

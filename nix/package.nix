@@ -4,12 +4,48 @@
   buildNpmPackage,
   nodejs_24,
   autoPatchelfHook,
+  fetchgit,
   libxcb,
   versionCheckHook,
 }:
 
 let
   packageJson = lib.importJSON ../package.json;
+  skillsCatalog = lib.importJSON ../metadata/scientific-skills.json;
+  skillNames = map (skill: skill.name) skillsCatalog.skills;
+
+  # The K-Dense scientific skills that `feynman skills sync` downloads at run
+  # time, fetched here instead: the commit pinned in
+  # metadata/scientific-skills.json, the same sparse patterns (the routable
+  # skills plus LICENSE.md), and the install marker sync writes. Refresh the
+  # hash whenever that catalog changes. The name covers the commit and the
+  # skill list, so a changed catalog never reuses an older fetch.
+  scientificSkills = fetchgit {
+    name = "feynman-scientific-skills-${lib.substring 0 7 skillsCatalog.source.commit}-${
+      lib.substring 0 8 (builtins.hashString "sha256" (builtins.toJSON skillNames))
+    }";
+    url = skillsCatalog.source.repository;
+    rev = skillsCatalog.source.commit;
+    nonConeMode = true;
+    sparseCheckout = [ "/LICENSE.md" ] ++ map (name: "/skills/${name}/") skillNames;
+    postFetch = ''
+      for name in ${lib.escapeShellArgs skillNames}; do
+        if [ ! -f "$out/skills/$name/SKILL.md" ]; then
+          echo "K-Dense commit ${skillsCatalog.source.commit} is missing skill $name" >&2
+          exit 1
+        fi
+      done
+      echo ${
+        lib.escapeShellArg (
+          builtins.toJSON {
+            inherit (skillsCatalog.source) commit repository;
+            skillCount = lib.length skillNames;
+          }
+        )
+      } > $out/.feynman-scientific-skills.json
+    '';
+    hash = "sha256-7YSkZKckNwuXp+W1Rg0WKBCnJzW6aBk2zswzbIbFG9A=";
+  };
 in
 buildNpmPackage {
   pname = "feynman";
@@ -77,15 +113,21 @@ buildNpmPackage {
     rm -rf $out/lib/node_modules/@companion-ai/feynman/node_modules/@llamaindex/liteparse-linux-*-musl
   '';
 
-  # Pi installs optional packages (`feynman packages install`) with npm, and
-  # the agent-dir `feynman` shim falls back to `node` on PATH. Suffix keeps any
-  # user-chosen Node first.
   makeWrapperArgs = [
+    # Pi installs optional packages (`feynman packages install`) with npm, and
+    # the agent-dir `feynman` shim falls back to `node` on PATH. Suffix keeps
+    # any user-chosen Node first.
     "--suffix"
     "PATH"
     ":"
     (lib.makeBinPath [ nodejs_24 ])
+    # The bundled scientific skills stand in for `feynman skills sync`.
+    "--set-default"
+    "FEYNMAN_SCIENTIFIC_SKILLS_DIR"
+    "${scientificSkills}"
   ];
+
+  passthru = { inherit scientificSkills; };
 
   doInstallCheck = true;
   nativeInstallCheckInputs = [ versionCheckHook ];
