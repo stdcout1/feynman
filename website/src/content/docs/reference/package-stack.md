@@ -53,7 +53,7 @@ rg -n "protein folding" ~/.feynman/sessions
 
 ### Claude subscription models
 
-The `claude-agent-sdk` preset installs the third-party [pi-claude-agent-sdk](https://github.com/pi-pod/pi-claude-agent-sdk) package, which bundles Claude Code and signs it in with your Feynman Anthropic credential (Claude Pro/Max login or an API key). Review its source before installing.
+The `claude-agent-sdk` preset installs the third-party [pi-claude-agent-sdk](https://github.com/pi-pod/pi-claude-agent-sdk) package, which bundles Claude Code and signs it in with your Feynman Anthropic credential (Claude Pro/Max login or an API key). Review its source before installing. With the [Nix package](/docs/getting-started/installation#nix-and-nixos), it runs the Claude Code that the Nix package includes instead of its bundled one.
 
 ```bash
 feynman packages install claude-agent-sdk

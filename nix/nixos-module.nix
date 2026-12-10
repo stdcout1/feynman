@@ -11,6 +11,8 @@ self:
 
 let
   cfg = config.programs.feynman;
+  package =
+    if cfg.claudeCode.enable then cfg.package else cfg.package.override { claudeCode = null; };
 in
 {
   options.programs.feynman = {
@@ -26,9 +28,24 @@ in
     preview.enable = lib.mkEnableOption ''
       pandoc, which renders Feynman's Markdown research artifacts to HTML or
       PDF. This is what `feynman setup preview` installs on other systems'';
+
+    claudeCode.enable = lib.mkOption {
+      type = lib.types.bool;
+      default = true;
+      example = false;
+      description = ''
+        Whether the optional claude-agent-sdk Pi package
+        (`feynman packages install claude-agent-sdk`) runs the Claude Code from
+        llm-agents.nix that the Feynman package includes. Disable it to leave
+        Claude Code out of the closure; the Pi package then runs the Claude
+        Code binary it downloads, which on NixOS needs
+        `programs.nix-ld.enable`. Applies to packages built from the Feynman
+        flake's `nix/package.nix`.
+      '';
+    };
   };
 
   config = lib.mkIf cfg.enable {
-    environment.systemPackages = [ cfg.package ] ++ lib.optional cfg.preview.enable pkgs.pandoc;
+    environment.systemPackages = [ package ] ++ lib.optional cfg.preview.enable pkgs.pandoc;
   };
 }

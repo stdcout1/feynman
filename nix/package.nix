@@ -7,6 +7,11 @@
   fetchgit,
   libxcb,
   versionCheckHook,
+  # A Claude Code for the optional claude-agent-sdk Pi package to run instead
+  # of the prebuilt binary it downloads, which on NixOS needs nix-ld. The flake
+  # passes llm-agents.nix's claude-code. Not named `claude-code`, so that
+  # callPackage never fills it with nixpkgs' unfree package by itself.
+  claudeCode ? null,
 }:
 
 let
@@ -125,9 +130,16 @@ buildNpmPackage {
     "--set-default"
     "FEYNMAN_SCIENTIFIC_SKILLS_DIR"
     "${scientificSkills}"
+  ]
+  # Feynman points claude-agent-sdk's pathToClaudeCodeExecutable at this,
+  # unless the user set one (src/pi/claude-code.ts).
+  ++ lib.optionals (claudeCode != null) [
+    "--set-default"
+    "FEYNMAN_CLAUDE_CODE_EXECUTABLE"
+    (lib.getExe claudeCode)
   ];
 
-  passthru = { inherit scientificSkills; };
+  passthru = { inherit scientificSkills claudeCode; };
 
   doInstallCheck = true;
   nativeInstallCheckInputs = [ versionCheckHook ];

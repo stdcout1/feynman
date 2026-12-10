@@ -89,7 +89,9 @@ With **home-manager**, import `feynman.homeModules.default` and set the same `pr
 
 The package includes the K-Dense [scientific skills](/docs/tools/scientific-skills) at Feynman's pinned commit, so `feynman skills sync` is not needed; `feynman skills status` reports them as bundled with this install.
 
-Optional Pi packages (`feynman packages install`) still install into `~/.feynman/agent/npm` at runtime, using the npm that ships with the package. The `claude-agent-sdk` package downloads a prebuilt Claude Code binary that runs on NixOS only with `programs.nix-ld.enable = true;`. Without nix-ld, point it at a Nix-installed `claude` by setting `provider.pathToClaudeCodeExecutable` in `~/.feynman/agent/claude-bridge.json`.
+Optional Pi packages (`feynman packages install`) still install into `~/.feynman/agent/npm` at runtime, using the npm that ships with the package.
+
+For the optional `claude-agent-sdk` package, the Nix package also includes Claude Code from [llm-agents.nix](https://github.com/numtide/llm-agents.nix). Otherwise `claude-agent-sdk` runs a prebuilt Claude Code binary that NixOS starts only with nix-ld. After `feynman packages install claude-agent-sdk`, Feynman sets `provider.pathToClaudeCodeExecutable` in `~/.feynman/agent/claude-bridge.json` to that Claude Code, unless you already set a path there. Claude Code is unfree software (no `allowUnfree` needed) and adds about 300 MB to the install. To leave it out, set `programs.feynman.claudeCode.enable = false;` in the NixOS or home-manager module; `claude-agent-sdk` then runs its own binary, which on NixOS needs `programs.nix-ld.enable = true;`. llm-agents.nix has no Claude Code for Intel Macs, where the package's own binary works as is. If your flake already has an `llm-agents` input, add `inputs.feynman.inputs.llm-agents.follows = "llm-agents";` to share its Claude Code.
 
 ## Updating
 

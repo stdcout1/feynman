@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { constants } from "node:os";
 
+import { syncClaudeCodeExecutable } from "./claude-code.js";
 import {
 	buildPiArgs,
 	buildPiEnv,
@@ -69,6 +70,11 @@ export async function launchPiChat(options: PiRuntimeOptions): Promise<void> {
 	const executables = await resolveAllExecutables();
 	ensureFeynmanCommandShim(options.appRoot, options.feynmanAgentDir);
 	ensureFeynmanWorkspaceScaffold(options.workingDir);
+	try {
+		syncClaudeCodeExecutable(options.feynmanAgentDir);
+	} catch {
+		// Fail open: the claude-agent-sdk package then runs its own Claude Code.
+	}
 	// Outside RPC mode Pi reads piped stdin until EOF and prepends it to the
 	// prompt, so an open but idle stdin from a non-TTY parent would hang an
 	// explicit prompt forever.
