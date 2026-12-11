@@ -62,8 +62,9 @@ in
           # binary starts with no nix-ld.
           grep -F 'PI_CLAUDE_CODE_COMMAND' "$(command -v feynman)" > /dev/null
           grep -F ${lib.escapeShellArg (lib.getExe claudeCode)} "$(command -v feynman)" > /dev/null
-          env -u NIX_LD -u NIX_LD_LIBRARY_PATH ${lib.escapeShellArg (lib.getExe claudeCode)} --version \
-            | grep -F ${lib.escapeShellArg claudeCode.version}
+          env -u NIX_LD -u NIX_LD_LIBRARY_PATH ${lib.escapeShellArg (lib.getExe claudeCode)} --version > claude-version
+          grep -F ${lib.escapeShellArg claudeCode.version} claude-version
+        ''
         + ''
 
           touch $out
