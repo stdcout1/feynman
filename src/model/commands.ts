@@ -1,8 +1,9 @@
 import type { AuthEvent, AuthInteraction, AuthPrompt } from "@earendil-works/pi-ai";
 import { SettingsManager, type ModelRuntime } from "@earendil-works/pi-coding-agent";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 
-import { installPiPackage, OPTIONAL_PACKAGE_PRESETS, readConfiguredPackageSources, readPresetModelProviders } from "../pi/packages.js";
+import { claudeCodeExtensionAvailable } from "../pi/claude-code.js";
+import { CLAUDE_CODE_PRESET, installPiPackage, OPTIONAL_PACKAGE_PRESETS, readConfiguredPackageSources, readPresetModelProviders } from "../pi/packages.js";
 import type { PiRuntimeOptions } from "../pi/runtime.js";
 import { flushGlobalSettingsWithRetry, openGlobalSettings } from "../pi/settings.js";
 import { promptChoice, promptSecret, promptSelect, promptText, SetupCancelledError, validateApiKeyInput } from "../setup/prompts.js";
@@ -17,8 +18,8 @@ import { createModelRuntime, getModelsJsonPath } from "./registry.js";
 type OAuthProviderInfo = { id: string; name?: string; usesCallbackServer?: boolean };
 
 const LOCAL_API_KEY_SETUPS = MODEL_API_KEY_PROVIDERS.filter((p) => ["lm-studio", "litellm", "__custom__"].includes(p.id));
-const CLAUDE_BRIDGE = OPTIONAL_PACKAGE_PRESETS["claude-agent-sdk"];
-const CLAUDE_BRIDGE_METHOD = `Claude Pro/Max plan through Claude Code (${CLAUDE_BRIDGE.modelProvider})`;
+const CLAUDE_CODE = CLAUDE_CODE_PRESET;
+const CLAUDE_CODE_METHOD = `Claude Pro/Max plan through Claude Code (${CLAUDE_CODE.modelProvider})`;
 const LOCAL_PROVIDER_IDS = new Set(["ollama", "lm-studio", "vllm", "llama.cpp", "llama-cpp", "llamacpp"]);
 const PROVIDER_HINTS: Record<string, string> = { __custom__: "Ollama, vLLM, LM Studio, proxies", "lm-studio": "http://localhost:1234/v1", litellm: "http://localhost:4000/v1" };
 const CUSTOM_SETUPS: Record<string, { prompt: () => Promise<CustomProviderSetup | undefined>; cancel: string; saved: (id: string) => string }> = {
@@ -164,7 +165,7 @@ export async function authenticateModelProvider(authPath: string, settingsPath: 
 	const selection = await promptChoice("How do you want to authenticate?", [
 		"OAuth login (recommended: ChatGPT, Claude Max, Copilot, ...)",
 		"API key or custom provider (OpenAI, Anthropic, Google, local/self-hosted, ...)",
-		CLAUDE_BRIDGE_METHOD,
+		CLAUDE_CODE_METHOD,
 		"Cancel",
 	], 0);
 	if (selection === 0) return loginModelProvider(authPath, undefined, settingsPath);
@@ -173,16 +174,16 @@ export async function authenticateModelProvider(authPath: string, settingsPath: 
 		if (configured) await maybeSetRecommendedDefaultModel(settingsPath, authPath);
 		return configured;
 	}
-	if (selection === 2) return configureClaudeBridge(settingsPath, authPath, piOptions);
+	if (selection === 2) return configureClaudeCode(settingsPath, authPath, piOptions);
 	printInfo("Authentication cancelled.");
 	return false;
 }
 
-// `feynman model login [id]`: claude-bridge is not a Pi provider until the
-// claude-agent-sdk package loads, so it is matched here rather than in Pi's list.
+// `feynman model login [id]`: claude-code is not a Pi provider until the
+// extension loads, so it is matched here rather than in Pi's list.
 export async function runModelLogin(settingsPath: string, authPath: string, piOptions: PiRuntimeOptions, providerId?: string): Promise<boolean> {
 	if (!providerId) return authenticateModelProvider(authPath, settingsPath, piOptions);
-	if (providerId.trim().toLowerCase() === CLAUDE_BRIDGE.modelProvider) return configureClaudeBridge(settingsPath, authPath, piOptions);
+	if (providerId.trim().toLowerCase() === CLAUDE_CODE.modelProvider) return configureClaudeCode(settingsPath, authPath, piOptions);
 	return loginModelProvider(authPath, providerId, settingsPath);
 }
 
@@ -313,40 +314,38 @@ async function saveDefaultModelSpec(settingsPath: string, spec: string): Promise
 	printSuccess(`Research default model set to ${spec}`);
 }
 
-// The claude-agent-sdk package registers pi-ai's Anthropic catalog, minus dated
-// snapshot ids, under its own provider, so its models are known before Pi loads it.
-export function chooseClaudeBridgeModelSpec(supported: { provider: string; id: string }[]): string | undefined {
+// The extension registers pi-ai's Anthropic catalog, minus dated snapshots,
+// under its own provider, so its models are known before Pi loads it.
+export function chooseClaudeCodeModelSpec(supported: { provider: string; id: string }[]): string | undefined {
 	const preferred = choosePreferredModelRecord(supported.filter((m) => m.provider === "anthropic" && !/-20\d{6}$/.test(m.id)));
-	return preferred ? `${CLAUDE_BRIDGE.modelProvider}/${preferred.id}` : undefined;
+	return preferred ? `${CLAUDE_CODE.modelProvider}/${preferred.id}` : undefined;
 }
 
 // Claude models through Claude Code, so usage counts against the Claude Pro/Max
-// plan of Feynman's Anthropic sign-in (offered by `feynman setup` and
-// `feynman model login`): install the package, sign in to Anthropic unless a
-// credential is already stored, and make a claude-bridge model the default. `feynman model set` refuses claude-bridge models because it
-// cannot check them, so the default is written directly.
-export async function configureClaudeBridge(settingsPath: string, authPath: string, piOptions: PiRuntimeOptions): Promise<boolean> {
-	if (!(await readConfiguredPackageSources(settingsPath)).has(CLAUDE_BRIDGE.source)) {
-		printInfo("Installing the third-party claude-agent-sdk package (pi-claude-agent-sdk), which runs Claude Code...");
-		const exitCode = await installPiPackage(piOptions, CLAUDE_BRIDGE.source);
+// plan that Claude Code itself is signed in to. Login belongs to Claude Code:
+// `claude auth login` writes the credentials the extension reads, and Feynman
+// never stores or copies them. Offered by `feynman setup` and
+// `feynman model login`, this installs the extension unless the package ships
+// it, checks that Claude Code is signed in, and says which models exist.
+export async function configureClaudeCode(settingsPath: string, authPath: string, piOptions: PiRuntimeOptions): Promise<boolean> {
+	const bundled = claudeCodeExtensionAvailable([
+		resolve(piOptions.appRoot, "node_modules"),
+		resolve(piOptions.feynmanAgentDir, "npm", "node_modules"),
+	]);
+	if (!bundled && !(await readConfiguredPackageSources(settingsPath)).has(CLAUDE_CODE.source)) {
+		printInfo("Installing the third-party pi-claude-code extension, which runs Claude Code...");
+		const exitCode = await installPiPackage(piOptions, CLAUDE_CODE.source);
 		if (exitCode !== 0) {
-			printWarning(`Installing claude-agent-sdk exited with ${exitCode}. Retry with \`feynman packages install claude-agent-sdk\`.`);
+			printWarning(`Installing ${CLAUDE_CODE.modelProvider} exited with ${exitCode}. Retry with \`feynman packages install ${CLAUDE_CODE.modelProvider}\`.`);
 			return false;
 		}
-		printSuccess("Installed optional preset: claude-agent-sdk");
+		printSuccess(`Installed optional preset: ${CLAUDE_CODE.modelProvider}`);
 	}
-	const anthropic = (await (await createModelRuntime(authPath)).listCredentials()).find((c) => c.providerId === "anthropic");
-	if (!anthropic) await loginModelProvider(authPath, "anthropic");
-	else if (anthropic.type === "api_key") {
-		printWarning("Your stored Anthropic credential is an API key, so claude-bridge usage is billed to that API account, not a Claude plan. To use your plan, run `feynman model login anthropic` and sign in with your Claude account.");
-	}
-	const spec = chooseClaudeBridgeModelSpec(await getSupportedModelRecords(authPath));
-	if (!spec) {
-		printWarning("Pi lists no Claude model to use through claude-bridge.");
-		return false;
-	}
-	await saveDefaultModelSpec(settingsPath, spec);
-	printInfo(`To use another Claude model, pick a ${CLAUDE_BRIDGE.modelProvider}/... model with /model inside Feynman and press Ctrl+S to keep it.`);
+	const spec = chooseClaudeCodeModelSpec(await getSupportedModelRecords(authPath));
+	printSuccess(spec
+		? `Claude Code is ready. Its models are ${CLAUDE_CODE.modelProvider}/... ones such as ${spec}.`
+		: `Claude Code is ready, and its models are the ${CLAUDE_CODE.modelProvider}/... ones.`);
+	printInfo(`Pick one with /model inside Feynman and press Ctrl+S to keep it, or pass --model ${CLAUDE_CODE.modelProvider}/<model>. Claude Code runs \`claude auth status\` for each request, so a logged-out Claude Code hides the models instead of failing the run.`);
 	return true;
 }
 
@@ -371,7 +370,7 @@ export async function runModelSetup(settingsPath: string, authPath: string, piOp
 		const methods = [
 			{ label: "OAuth login (recommended: ChatGPT, Claude Max, Copilot, ...)", configure: () => loginModelProvider(authPath, undefined, settingsPath) },
 			{ label: "API key or custom provider (OpenAI, Anthropic, ZAI, Kimi, MiniMax, ...)", configure: () => configureApiKeyProvider(authPath) },
-			{ label: CLAUDE_BRIDGE_METHOD, configure: () => configureClaudeBridge(settingsPath, authPath, piOptions) },
+			{ label: CLAUDE_CODE_METHOD, configure: () => configureClaudeCode(settingsPath, authPath, piOptions) },
 		];
 		const selection = await promptChoice("Choose how to configure model access:", [...methods.map((m) => m.label), "Cancel"], 0);
 		const method = methods[selection];

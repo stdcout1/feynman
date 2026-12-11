@@ -20,6 +20,7 @@ export type PiRuntimeOptions = {
 	explicitModelSpec?: string;
 	resumeRecentSession?: boolean;
 	piArgs?: string[];
+	claudeCodeExtension?: string;
 	oneShotPrompt?: string;
 	initialPrompt?: string;
 	preLaunchNotice?: string;
@@ -40,6 +41,10 @@ export function resolvePiCliPath(appRoot: string): string | undefined {
 
 export function getFeynmanPackageSources(appRoot: string): string[] {
 	return [appRoot, ...BUNDLED_PI_PACKAGES.map((pkg) => resolvePackageRoot(appRoot, pkg)).filter((r): r is string => Boolean(r))];
+}
+
+export function getBundledClaudeCodeExtension(appRoot: string): string | undefined {
+	return resolvePackageRoot(appRoot, "@earendil-works/pi-claude-code");
 }
 
 export const getFeynmanCommandShimDir = (feynmanAgentDir: string): string => resolve(dirname(feynmanAgentDir), "bin");
@@ -93,6 +98,7 @@ export function buildPiArgs(options: PiRuntimeOptions): string[] {
 	const systemPromptPath = resolve(options.appRoot, ".feynman", "SYSTEM.md");
 	return [
 		"--session-dir", options.sessionDir,
+		...(options.claudeCodeExtension ? ["--extension", options.claudeCodeExtension] : []),
 		...(existsSync(systemPromptPath) ? ["--system-prompt", systemPromptPath] : []),
 		...(options.mode ? ["--mode", options.mode] : []),
 		...(options.explicitModelSpec ? ["--model", options.explicitModelSpec] : []),

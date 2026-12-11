@@ -34,11 +34,10 @@ in
       default = true;
       example = false;
       description = ''
-        Whether the optional claude-agent-sdk Pi package
-        (`feynman packages install claude-agent-sdk`) runs the Claude Code from
-        llm-agents.nix that the Feynman package includes. Disable it to leave
-        Claude Code out of the closure; the Pi package then runs the Claude
-        Code binary it downloads, which on NixOS needs
+        Whether the bundled claude-code Pi extension runs the Claude Code
+        from llm-agents.nix that the Feynman package includes. Disable it to
+        leave Claude Code out of the closure; the extension then runs the
+        `claude` on PATH, or the one it downloads, which on NixOS needs
         `programs.nix-ld.enable`. Applies to packages built from the Feynman
         flake's `nix/package.nix`.
       '';

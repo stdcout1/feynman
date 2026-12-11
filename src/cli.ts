@@ -349,7 +349,7 @@ async function runMain(appRoot: string, feynmanVersion: string | undefined): Pro
 	const presetModelProviders = await readPresetModelProviders(feynmanSettingsPath);
 	if (requestedExplicitModelSpec) {
 		if (isProClassModelSpec(requestedExplicitModelSpec)) throw new Error(`Pro-class model disabled: ${requestedExplicitModelSpec}. Choose an approved research model.`);
-		// An installed package's provider (e.g. claude-bridge) exists only once Pi loads it; Pi rejects unknown models itself.
+		// An installed package's provider (e.g. claude-code) exists only once Pi loads it; Pi rejects unknown models itself.
 		const normalizedSpec = requestedExplicitModelSpec.trim().replace(/^([^/:]+):(.+)$/, "$1/$2");
 		const canonical = presetModelProviders.has(normalizedSpec.split("/")[0]!.toLowerCase())
 			? normalizedSpec

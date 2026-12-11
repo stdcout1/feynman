@@ -370,23 +370,23 @@ test("ensureFeynmanSettings keeps settings another process saves while it discov
 test("optional package presets map friendly names to Pi package sources", () => {
 	assert.equal(resolvePackageSource("memory"), "npm:@samfp/pi-memory");
 	assert.equal(resolvePackageSource("Hindsight"), "npm:@luxusai/pi-hindsight");
-	assert.equal(resolvePackageSource("claude-agent-sdk"), "npm:pi-claude-agent-sdk");
+	assert.equal(resolvePackageSource("claude-code"), "git:github.com/earendil-works/pi-claude-code");
 	assert.equal(resolvePackageSource("session-search"), "session-search");
 	assert.equal(resolvePackageSource("npm:custom-package"), "npm:custom-package");
 	assert.equal(normalizeOptionalPackagePresetName("all-extras"), undefined);
-	assert.deepEqual(listOptionalPackagePresets().map((preset) => preset.name), ["memory", "hindsight", "claude-agent-sdk"]);
+	assert.deepEqual(listOptionalPackagePresets().map((preset) => preset.name), ["memory", "hindsight", "claude-code"]);
 });
 
 test("only installed optional packages contribute the Pi model provider they register", async (t) => {
 	assert.deepEqual([...getPresetModelProviders(new Set())], []);
 	assert.deepEqual([...getPresetModelProviders(new Set(["npm:@samfp/pi-memory"]))], []);
-	assert.deepEqual([...getPresetModelProviders(new Set(["npm:pi-claude-agent-sdk"]))], ["claude-bridge"]);
+	assert.deepEqual([...getPresetModelProviders(new Set(["git:github.com/earendil-works/pi-claude-code"]))], ["claude-code"]);
 
 	const root = mkdtempSync(join(tmpdir(), "feynman-preset-providers-"));
 	t.after(() => rmSync(root, { recursive: true, force: true }));
 	const settingsPath = join(root, "settings.json");
-	writeFileSync(settingsPath, JSON.stringify({ packages: ["npm:@samfp/pi-memory", { source: "npm:pi-claude-agent-sdk" }] }));
-	assert.deepEqual([...(await readPresetModelProviders(settingsPath))], ["claude-bridge"]);
+	writeFileSync(settingsPath, JSON.stringify({ packages: ["npm:@samfp/pi-memory", { source: "git:github.com/earendil-works/pi-claude-code" }] }));
+	assert.deepEqual([...(await readPresetModelProviders(settingsPath))], ["claude-code"]);
 	writeFileSync(settingsPath, JSON.stringify({ packages: ["npm:@samfp/pi-memory"] }));
 	assert.deepEqual([...(await readPresetModelProviders(settingsPath))], []);
 });

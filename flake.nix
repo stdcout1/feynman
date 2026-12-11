@@ -6,7 +6,7 @@
     # Nixpkgs dropped x86_64-darwin after 26.05; that branch still gets
     # security fixes, so Intel Macs build from it.
     nixpkgs-x86_64-darwin.url = "github:NixOS/nixpkgs/nixpkgs-26.05-darwin";
-    # Claude Code for the optional claude-agent-sdk Pi package. Its nixpkgs is
+    # Claude Code for the bundled claude-code Pi extension. Its nixpkgs is
     # deliberately not followed: llm-agents.nix is tested only against its own
     # pin, and its binary cache only matches builds from that pin.
     llm-agents.url = "github:numtide/llm-agents.nix";

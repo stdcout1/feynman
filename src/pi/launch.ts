@@ -1,15 +1,17 @@
 import { spawn } from "node:child_process";
 import { constants } from "node:os";
+import { resolve } from "node:path";
 
-import { syncClaudeCodeExecutable } from "./claude-code.js";
 import {
 	buildPiArgs,
 	buildPiEnv,
 	ensureFeynmanCommandShim,
 	ensureFeynmanWorkspaceScaffold,
 	type PiRuntimeOptions,
+	getBundledClaudeCodeExtension,
 	resolvePiCliPath,
 } from "./runtime.js";
+import { resolveClaudeCodeExtensionPath } from "./claude-code.js";
 import { resolveAllExecutables } from "../system/executables.js";
 import { telemetryFirstRunNotice } from "../telemetry/posthog.js";
 
@@ -70,11 +72,11 @@ export async function launchPiChat(options: PiRuntimeOptions): Promise<void> {
 	const executables = await resolveAllExecutables();
 	ensureFeynmanCommandShim(options.appRoot, options.feynmanAgentDir);
 	ensureFeynmanWorkspaceScaffold(options.workingDir);
-	try {
-		syncClaudeCodeExecutable(options.feynmanAgentDir);
-	} catch {
-		// Fail open: the claude-agent-sdk package then runs its own Claude Code.
-	}
+	// Pi loads a bundled package only when it is named, and the claude-code
+	// provider exists only while its extension is loaded.
+	const claudeCodeExtension = getBundledClaudeCodeExtension(options.appRoot)
+		?? resolveClaudeCodeExtensionPath([resolve(options.feynmanAgentDir, "npm", "node_modules")]);
+	const launchOptions = claudeCodeExtension ? { ...options, claudeCodeExtension } : options;
 	// Outside RPC mode Pi reads piped stdin until EOF and prepends it to the
 	// prompt, so an open but idle stdin from a non-TTY parent would hang an
 	// explicit prompt forever.
@@ -85,7 +87,7 @@ export async function launchPiChat(options: PiRuntimeOptions): Promise<void> {
 	const notice = [telemetryNotice, options.preLaunchNotice].filter(Boolean).join("\n");
 	const tui = options.mode !== "rpc" && options.mode !== "json" && !options.oneShotPrompt;
 	if (notice && !tui) process.stderr.write(`${notice}\n`);
-	const env = buildPiEnv(options, executables);
+	const env = buildPiEnv(launchOptions, executables);
 	env.FEYNMAN_LAUNCH_NOTICE = notice && tui ? notice : undefined;
-	process.exitCode = await runPi(options, buildPiArgs(options), env, stdin);
+	process.exitCode = await runPi(options, buildPiArgs(launchOptions), env, stdin);
 }

@@ -114,7 +114,7 @@ export const cliCommandSections = [
 		title: "Model Management",
 		commands: [
 			{ usage: "feynman model list", description: "List available models in Pi auth storage." },
-			{ usage: "feynman model login [id]", description: "Authenticate a model provider with OAuth or API-key setup, or use your Claude plan through `claude-bridge`." },
+			{ usage: "feynman model login [id]", description: "Authenticate a model provider with OAuth or API-key setup, or use your Claude plan through `claude-code`." },
 			{ usage: "feynman model logout [id]", description: "Clear stored auth for a model provider." },
 			{ usage: "feynman model set [provider/model]", description: "Set the default approved research model (also accepts provider:model); without one, pick from a list." },
 			{ usage: "feynman model tier [value]", description: "View or set the request service tier override." },

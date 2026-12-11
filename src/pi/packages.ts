@@ -20,10 +20,10 @@ export const OPTIONAL_PACKAGE_PRESETS = {
 		description: "Hindsight-backed research continuity memory.",
 		source: "npm:@luxusai/pi-hindsight",
 	},
-	"claude-agent-sdk": {
-		description: "Claude subscription models (claude-bridge/...) run through Claude Code's Agent SDK.",
-		source: "npm:pi-claude-agent-sdk",
-		modelProvider: "claude-bridge",
+	"claude-code": {
+		description: "Claude subscription models (claude-code/...) run through the Claude Code CLI.",
+		source: "git:github.com/earendil-works/pi-claude-code",
+		modelProvider: "claude-code",
 	},
 } satisfies Record<string, OptionalPackagePreset>;
 
@@ -55,6 +55,15 @@ export function getPresetModelProviders(configuredSources: ReadonlySet<string>):
 
 export const readPresetModelProviders = async (settingsPath: string): Promise<Set<string>> =>
 	getPresetModelProviders(await readConfiguredPackageSources(settingsPath));
+
+export const CLAUDE_CODE_PRESET = OPTIONAL_PACKAGE_PRESETS["claude-code"];
+
+// An extension the package ships (BUNDLED_PI_PACKAGES) is not installed by
+// `feynman packages install`, and Pi names a git source by its repository, so
+// a bundled copy and an installed copy of one extension never coexist.
+export function isBundledPackageSource(source: string): boolean {
+	return source.startsWith("git:") && source.includes("/pi-claude-code");
+}
 
 // Package installs and updates go through Pi's own package manager so they
 // land in <agentDir>/npm exactly as `pi install` / `pi update` would.

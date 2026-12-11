@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { shouldRunInteractiveSetup } from "../src/cli.js";
 import { buildModelStatusSnapshotFromRecords, getSupportedModelRecords, isProClassModelSpec } from "../src/model/catalog.js";
-import { chooseClaudeBridgeModelSpec, configureClaudeBridge, runModelLogin, setDefaultModelSpec } from "../src/model/commands.js";
+import { chooseClaudeCodeModelSpec, configureClaudeCode, runModelLogin, setDefaultModelSpec } from "../src/model/commands.js";
 
 test("buildModelStatusSnapshotFromRecords returns empty guidance when model is set and valid", () => {
 	const snapshot = buildModelStatusSnapshotFromRecords(
@@ -22,12 +22,12 @@ test("buildModelStatusSnapshotFromRecords returns empty guidance when model is s
 
 test("buildModelStatusSnapshotFromRecords keeps a default on an installed package's model provider", () => {
 	const anthropic = [{ provider: "anthropic", id: "claude-opus-5-5" }];
-	const bridge = buildModelStatusSnapshotFromRecords(anthropic, anthropic, "claude-bridge/claude-opus-5-5", new Set(["claude-bridge"]));
+	const bridge = buildModelStatusSnapshotFromRecords(anthropic, anthropic, "claude-code/claude-opus-5-5", new Set(["claude-code"]));
 
 	assert.equal(bridge.currentValid, true);
 	assert.equal(bridge.guidance.length, 0);
-	assert.equal(buildModelStatusSnapshotFromRecords(anthropic, anthropic, "claude-bridge/claude-opus-5-5").currentValid, false);
-	assert.equal(buildModelStatusSnapshotFromRecords(anthropic, anthropic, "claude-bridge/claude-x-pro", new Set(["claude-bridge"])).currentValid, false);
+	assert.equal(buildModelStatusSnapshotFromRecords(anthropic, anthropic, "claude-code/claude-opus-5-5").currentValid, false);
+	assert.equal(buildModelStatusSnapshotFromRecords(anthropic, anthropic, "claude-code/claude-x-pro", new Set(["claude-code"])).currentValid, false);
 });
 
 function createAgentDir(t: test.TestContext): { authPath: string; settingsPath: string } {
@@ -41,23 +41,23 @@ function createAgentDir(t: test.TestContext): { authPath: string; settingsPath: 
 test("shouldRunInteractiveSetup keeps a default on an installed package's model provider", async (t) => {
 	const { authPath } = createAgentDir(t);
 
-	assert.equal(await shouldRunInteractiveSetup(undefined, "claude-bridge/claude-opus-5-5", true, authPath), true);
-	assert.equal(await shouldRunInteractiveSetup(undefined, "claude-bridge/claude-opus-5-5", true, authPath, new Set(["claude-bridge"])), false);
+	assert.equal(await shouldRunInteractiveSetup(undefined, "claude-code/claude-opus-5-5", true, authPath), true);
+	assert.equal(await shouldRunInteractiveSetup(undefined, "claude-code/claude-opus-5-5", true, authPath, new Set(["claude-code"])), false);
 });
 
 test("setDefaultModelSpec points installed package model providers at /model and --model", async (t) => {
 	const { authPath, settingsPath } = createAgentDir(t);
 
-	writeFileSync(settingsPath, JSON.stringify({ packages: ["npm:pi-claude-agent-sdk"] }));
+	writeFileSync(settingsPath, JSON.stringify({ packages: ["git:github.com/earendil-works/pi-claude-code"] }));
 	await assert.rejects(
-		setDefaultModelSpec(settingsPath, authPath, "claude-bridge/claude-opus-5-5"),
-		/installed Pi package.*\/model inside Feynman.*--model claude-bridge\/claude-opus-5-5/,
+		setDefaultModelSpec(settingsPath, authPath, "claude-code/claude-opus-5-5"),
+		/installed Pi package.*\/model inside Feynman.*--model claude-code\/claude-opus-5-5/,
 	);
 	writeFileSync(settingsPath, JSON.stringify({ packages: [] }));
-	await assert.rejects(setDefaultModelSpec(settingsPath, authPath, "claude-bridge/claude-opus-5-5"), /Unknown model: claude-bridge\/claude-opus-5-5/);
+	await assert.rejects(setDefaultModelSpec(settingsPath, authPath, "claude-code/claude-opus-5-5"), /Unknown model: claude-code\/claude-opus-5-5/);
 });
 
-test("chooseClaudeBridgeModelSpec picks the recommended Anthropic model under claude-bridge", () => {
+test("chooseClaudeCodeModelSpec picks the recommended Anthropic model under claude-code", () => {
 	const records = [
 		{ provider: "openai", id: "gpt-6.1" },
 		{ provider: "anthropic", id: "claude-sonnet-5-5" },
@@ -67,36 +67,35 @@ test("chooseClaudeBridgeModelSpec picks the recommended Anthropic model under cl
 		{ provider: "opencode", id: "claude-opus-6" },
 	];
 
-	assert.equal(chooseClaudeBridgeModelSpec(records), "claude-bridge/claude-opus-5-5");
-	assert.equal(chooseClaudeBridgeModelSpec([{ provider: "anthropic", id: "claude-opus-4-5-20251101" }]), undefined);
-	assert.equal(chooseClaudeBridgeModelSpec([{ provider: "openai", id: "gpt-6.1" }]), undefined);
+	assert.equal(chooseClaudeCodeModelSpec(records), "claude-code/claude-opus-5-5");
+	assert.equal(chooseClaudeCodeModelSpec([{ provider: "anthropic", id: "claude-opus-4-5-20251101" }]), undefined);
+	assert.equal(chooseClaudeCodeModelSpec([{ provider: "openai", id: "gpt-6.1" }]), undefined);
 });
 
-test("configureClaudeBridge makes a claude-bridge model the default when the package and an Anthropic credential are present", async (t) => {
+test("configureClaudeCode reports the bundled claude-code extension and leaves the default alone", async (t) => {
 	const { authPath, settingsPath } = createAgentDir(t);
-	writeFileSync(settingsPath, JSON.stringify({ packages: ["npm:pi-claude-agent-sdk"] }));
-	const piOptions = { appRoot: process.cwd(), workingDir: process.cwd(), sessionDir: join(settingsPath, "..", "sessions"), feynmanAgentDir: join(settingsPath, "..") };
-
-	assert.equal(await configureClaudeBridge(settingsPath, authPath, piOptions), true);
-	const expected = chooseClaudeBridgeModelSpec(await getSupportedModelRecords(authPath));
-	assert.match(expected ?? "", /^claude-bridge\/claude-/);
-	const settings = JSON.parse(readFileSync(settingsPath, "utf8")) as { defaultProvider?: string; defaultModel?: string; packages?: unknown };
-	assert.equal(`${settings.defaultProvider}/${settings.defaultModel}`, expected);
-	assert.deepEqual(settings.packages, ["npm:pi-claude-agent-sdk"]);
-	assert.equal(await shouldRunInteractiveSetup(undefined, expected, true, authPath, new Set(["claude-bridge"])), false);
-});
-
-test("feynman model login claude-bridge sets up the bridge and says an Anthropic API key is not billed to a Claude plan", async (t) => {
-	const { authPath, settingsPath } = createAgentDir(t);
-	writeFileSync(settingsPath, JSON.stringify({ packages: ["npm:pi-claude-agent-sdk"] }));
-	const piOptions = { appRoot: process.cwd(), workingDir: process.cwd(), sessionDir: join(settingsPath, "..", "sessions"), feynmanAgentDir: join(settingsPath, "..") };
+	const moduleDir = join(settingsPath, "..", "node_modules");
+	mkdirSync(join(moduleDir, "@earendil-works", "pi-claude-code"), { recursive: true });
+	writeFileSync(join(moduleDir, "@earendil-works", "pi-claude-code", "package.json"), "{}");
+	const piOptions = { appRoot: join(settingsPath, ".."), workingDir: process.cwd(), sessionDir: join(settingsPath, "..", "sessions"), feynmanAgentDir: join(settingsPath, "..") };
 	const log = t.mock.method(console, "log", () => {});
 
-	assert.equal(await runModelLogin(settingsPath, authPath, piOptions, " Claude-Bridge "), true);
-	const settings = JSON.parse(readFileSync(settingsPath, "utf8")) as { defaultProvider?: string };
-	assert.equal(settings.defaultProvider, "claude-bridge");
+	assert.equal(await configureClaudeCode(settingsPath, authPath, piOptions), true);
 	const output = log.mock.calls.map((call) => String(call.arguments[0])).join("\n");
-	assert.match(output, /Anthropic credential is an API key.*not a Claude plan.*feynman model login anthropic/);
+	assert.match(output, /Claude Code is ready/);
+	assert.equal(existsSync(settingsPath), false);
+});
+
+test("feynman model login claude-code reaches the claude-code setup", async (t) => {
+	const { authPath, settingsPath } = createAgentDir(t);
+	const moduleDir = join(settingsPath, "..", "node_modules");
+	mkdirSync(join(moduleDir, "@earendil-works", "pi-claude-code"), { recursive: true });
+	writeFileSync(join(moduleDir, "@earendil-works", "pi-claude-code", "package.json"), "{}");
+	const piOptions = { appRoot: join(settingsPath, ".."), workingDir: process.cwd(), sessionDir: join(settingsPath, "..", "sessions"), feynmanAgentDir: join(settingsPath, "..") };
+	const log = t.mock.method(console, "log", () => {});
+
+	assert.equal(await runModelLogin(settingsPath, authPath, piOptions, " Claude-Code "), true);
+	assert.match(log.mock.calls.map((call) => String(call.arguments[0])).join("\n"), /Claude Code is ready/);
 });
 
 test("buildModelStatusSnapshotFromRecords emits guidance when no models are available", () => {

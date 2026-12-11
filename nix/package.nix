@@ -4,13 +4,14 @@
   buildNpmPackage,
   nodejs_24,
   autoPatchelfHook,
+  fetchFromGitHub,
   fetchgit,
   libxcb,
   versionCheckHook,
-  # A Claude Code for the optional claude-agent-sdk Pi package to run instead
-  # of the prebuilt binary it downloads, which on NixOS needs nix-ld. The flake
-  # passes llm-agents.nix's claude-code. Not named `claude-code`, so that
-  # callPackage never fills it with nixpkgs' unfree package by itself.
+  # A Claude Code for the claude-code Pi extension to run instead of the
+  # prebuilt binary it downloads, which on NixOS needs nix-ld. The flake passes
+  # llm-agents.nix's claude-code. Not named `claude-code`, so that callPackage
+  # never fills it with nixpkgs' unfree package by itself.
   claudeCode ? null,
 }:
 
@@ -25,6 +26,18 @@ let
   # skills plus LICENSE.md), and the install marker sync writes. Refresh the
   # hash whenever that catalog changes. The name covers the commit and the
   # skill list, so a changed catalog never reuses an older fetch.
+  # The claude-code extension (pi-claude-code) ships with the agent so its
+  # provider exists on first run, and so a fixed revision runs against the Pi in
+  # this package. It is raw TypeScript with pi-ai and pi-coding-agent as peer
+  # dependencies, which Pi resolves itself, so nothing is built or installed.
+  claudeCodeExtension = fetchFromGitHub {
+    name = "pi-claude-code";
+    owner = "earendil-works";
+    repo = "pi-claude-code";
+    rev = "d5b5e04c314d3452d357174d16d10dda34daa2d2";
+    hash = "sha256-86zfGr9YoM+I/PmWHDJb8AbcxhYC1m8aOeghJjvN414=";
+  };
+
   scientificSkills = fetchgit {
     name = "feynman-scientific-skills-${lib.substring 0 7 skillsCatalog.source.commit}-${
       lib.substring 0 8 (builtins.hashString "sha256" (builtins.toJSON skillNames))
@@ -112,9 +125,15 @@ buildNpmPackage {
     libxcb
   ];
 
-  # npm also installs LiteParse's musl build on Linux; Nix's Node uses glibc, so
-  # it is never loaded and its libc++/musl dependencies do not exist here.
-  postInstall = lib.optionalString stdenv.hostPlatform.isGnu ''
+  # The extension lives in Feynman's node_modules so `resolvePackageRoot` finds
+  # it and launch names it with --extension. All of src is copied because the
+  # extension imports its .ts siblings and src/inert-mcp.mjs, none of which Pi
+  # resolves from outside the package directory.
+  postInstall = ''
+    extension="$out/lib/node_modules/@companion-ai/feynman/node_modules/@earendil-works/pi-claude-code"
+    mkdir -p "$extension"
+    cp -r ${claudeCodeExtension}/src ${claudeCodeExtension}/package.json "$extension"/
+  '' + lib.optionalString stdenv.hostPlatform.isGnu ''
     rm -rf $out/lib/node_modules/@companion-ai/feynman/node_modules/@llamaindex/liteparse-linux-*-musl
   '';
 
@@ -131,15 +150,15 @@ buildNpmPackage {
     "FEYNMAN_SCIENTIFIC_SKILLS_DIR"
     "${scientificSkills}"
   ]
-  # Feynman points claude-agent-sdk's pathToClaudeCodeExecutable at this,
-  # unless the user set one (src/pi/claude-code.ts).
+  # pi-claude-code runs this Claude Code, and only falls back to the `claude`
+  # on PATH when nothing is set.
   ++ lib.optionals (claudeCode != null) [
     "--set-default"
-    "FEYNMAN_CLAUDE_CODE_EXECUTABLE"
+    "PI_CLAUDE_CODE_COMMAND"
     (lib.getExe claudeCode)
   ];
 
-  passthru = { inherit scientificSkills claudeCode; };
+  passthru = { inherit claudeCodeExtension scientificSkills claudeCode; };
 
   doInstallCheck = true;
   nativeInstallCheckInputs = [ versionCheckHook ];

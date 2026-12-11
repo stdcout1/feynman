@@ -3,7 +3,7 @@ import { dirname } from "node:path";
 
 import { buildModelStatusSnapshotFromRecords, getAvailableModelRecords, getSupportedModelRecords } from "../model/catalog.js";
 import { getCurrentModelSpec, runModelSetup } from "../model/commands.js";
-import { installPiPackage, listOptionalPackagePresets, readConfiguredPackageSources, readPresetModelProviders } from "../pi/packages.js";
+import { installPiPackage, isBundledPackageSource, listOptionalPackagePresets, readConfiguredPackageSources, readPresetModelProviders } from "../pi/packages.js";
 import type { PiRuntimeOptions } from "../pi/runtime.js";
 import { ensureFeynmanSettings, type ThinkingLevel } from "../pi/settings.js";
 import { getPiWebAccessStatus } from "../pi/web-access.js";
@@ -27,9 +27,9 @@ type SetupOptions = {
 const piRuntimeOptions = (options: SetupOptions): PiRuntimeOptions => ({ ...options, feynmanAgentDir: dirname(options.authPath) });
 
 async function maybeInstallOptionalPackages(options: SetupOptions): Promise<void> {
-	// Presets already installed, e.g. claude-agent-sdk chosen for model access, are not offered again.
+	// Presets already installed, or shipped with this install (claude-code), are not offered again.
 	const configured = await readConfiguredPackageSources(options.settingsPath);
-	const presets = listOptionalPackagePresets().filter((p) => !configured.has(p.source));
+	const presets = listOptionalPackagePresets().filter((p) => !configured.has(p.source) && !isBundledPackageSource(p.source));
 	if (presets.length === 0) return;
 	const selected = await promptMultiSelect(
 		"Optional packages",

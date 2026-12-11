@@ -57,23 +57,13 @@ in
         ''
         + lib.optionalString (claudeCode != null) ''
 
-          # Once the claude-agent-sdk Pi package is installed (here a no-op local
-          # stand-in, since the sandbox has no network), a launch points it at the
-          # included Claude Code through a link Feynman owns, and that Claude Code
-          # starts with no nix-ld.
-          mkdir -p $HOME/stand-in/pi-claude-agent-sdk
-          echo '{"name": "pi-claude-agent-sdk", "version": "0.0.0"}' > $HOME/stand-in/pi-claude-agent-sdk/package.json
-          echo 'export default function () {}' > $HOME/stand-in/pi-claude-agent-sdk/index.js
-          settings=$HOME/.feynman/agent/settings.json
-          jq --arg stand_in $HOME/stand-in/pi-claude-agent-sdk '.packages += [$stand_in]' $settings > settings.json.new
-          mv settings.json.new $settings
-          feynman --mode rpc --no-session < /dev/null
-          link=$HOME/.feynman/claude-code/claude
-          jq -e --arg link $link '.provider.pathToClaudeCodeExecutable == $link' \
-            $HOME/.feynman/agent/claude-bridge.json
-          test "$(readlink $link)" = ${lib.escapeShellArg (lib.getExe claudeCode)}
-          env -u NIX_LD -u NIX_LD_LIBRARY_PATH $link --version | grep -F ${lib.escapeShellArg claudeCode.version}
-        ''
+          # The bundled claude-code extension runs the Claude Code this package
+          # includes: the wrapper points PI_CLAUDE_CODE_COMMAND at it, and that
+          # binary starts with no nix-ld.
+          grep -F 'PI_CLAUDE_CODE_COMMAND' "$(command -v feynman)" > /dev/null
+          grep -F ${lib.escapeShellArg (lib.getExe claudeCode)} "$(command -v feynman)" > /dev/null
+          env -u NIX_LD -u NIX_LD_LIBRARY_PATH ${lib.escapeShellArg (lib.getExe claudeCode)} --version \
+            | grep -F ${lib.escapeShellArg claudeCode.version}
         + ''
 
           touch $out
