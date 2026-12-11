@@ -1,8 +1,8 @@
 import type { AuthEvent, AuthInteraction, AuthPrompt } from "@earendil-works/pi-ai";
 import { SettingsManager, type ModelRuntime } from "@earendil-works/pi-coding-agent";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 
-import { claudeCodeExtensionAvailable } from "../pi/claude-code.js";
+import { claudeCodeExtensionAvailable, claudeCodeExtensionModuleDirs, claudeCodeLogin, CLAUDE_CODE_LOGIN_HINT } from "../pi/claude-code.js";
 import { CLAUDE_CODE_PRESET, installPiPackage, OPTIONAL_PACKAGE_PRESETS, readConfiguredPackageSources, readPresetModelProviders } from "../pi/packages.js";
 import type { PiRuntimeOptions } from "../pi/runtime.js";
 import { flushGlobalSettingsWithRetry, openGlobalSettings } from "../pi/settings.js";
@@ -28,8 +28,8 @@ const CUSTOM_SETUPS: Record<string, { prompt: () => Promise<CustomProviderSetup 
 	__custom__: { prompt: promptCustomProviderSetup, cancel: "Custom provider setup cancelled.", saved: (id) => `Saved custom provider: ${id}` },
 };
 
-const collectModelStatus = async (settingsPath: string, authPath: string) =>
-	buildModelStatusSnapshotFromRecords(await getSupportedModelRecords(authPath), await getAuthenticatedModelRecords(authPath), await readCurrentModelSpec(settingsPath), await readPresetModelProviders(settingsPath));
+const collectModelStatus = async (settingsPath: string, authPath: string, appRoot?: string) =>
+	buildModelStatusSnapshotFromRecords(await getSupportedModelRecords(authPath), await getAuthenticatedModelRecords(authPath), await readCurrentModelSpec(settingsPath), await readPresetModelProviders(settingsPath, appRoot));
 
 const getOAuthProviders = async (authPath: string): Promise<OAuthProviderInfo[]> =>
 	(await createModelRuntime(authPath)).getProviders().filter((p) => Boolean(p.auth.oauth)).map((p) => ({ id: p.id, name: p.auth.oauth?.name ?? p.name }));
@@ -145,8 +145,8 @@ const modelSpecFromSettings = (settings: SettingsManager) => {
 export const getCurrentModelSpec = (settingsPath: string) => modelSpecFromSettings(SettingsManager.create(process.cwd(), dirname(settingsPath), { projectTrusted: false }));
 export const readCurrentModelSpec = async (settingsPath: string) => modelSpecFromSettings((await openGlobalSettings(settingsPath)).settings);
 
-export async function printModelList(settingsPath: string, authPath: string): Promise<void> {
-	const status = await collectModelStatus(settingsPath, authPath);
+export async function printModelList(settingsPath: string, authPath: string, appRoot?: string): Promise<void> {
+	const status = await collectModelStatus(settingsPath, authPath, appRoot);
 	if (status.availableModels.length === 0) {
 		printWarning("No authenticated Pi models are currently available.");
 		for (const line of status.guidance) printInfo(line);
@@ -181,9 +181,15 @@ export async function authenticateModelProvider(authPath: string, settingsPath: 
 
 // `feynman model login [id]`: claude-code is not a Pi provider until the
 // extension loads, so it is matched here rather than in Pi's list.
-export async function runModelLogin(settingsPath: string, authPath: string, piOptions: PiRuntimeOptions, providerId?: string): Promise<boolean> {
+export async function runModelLogin(
+	settingsPath: string,
+	authPath: string,
+	piOptions: PiRuntimeOptions,
+	providerId?: string,
+	login = claudeCodeLogin,
+): Promise<boolean> {
 	if (!providerId) return authenticateModelProvider(authPath, settingsPath, piOptions);
-	if (providerId.trim().toLowerCase() === CLAUDE_CODE.modelProvider) return configureClaudeCode(settingsPath, authPath, piOptions);
+	if (providerId.trim().toLowerCase() === CLAUDE_CODE.modelProvider) return configureClaudeCode(settingsPath, authPath, piOptions, login);
 	return loginModelProvider(authPath, providerId, settingsPath);
 }
 
@@ -327,11 +333,13 @@ export function chooseClaudeCodeModelSpec(supported: { provider: string; id: str
 // never stores or copies them. Offered by `feynman setup` and
 // `feynman model login`, this installs the extension unless the package ships
 // it, checks that Claude Code is signed in, and says which models exist.
-export async function configureClaudeCode(settingsPath: string, authPath: string, piOptions: PiRuntimeOptions): Promise<boolean> {
-	const bundled = claudeCodeExtensionAvailable([
-		resolve(piOptions.appRoot, "node_modules"),
-		resolve(piOptions.feynmanAgentDir, "npm", "node_modules"),
-	]);
+export async function configureClaudeCode(
+	settingsPath: string,
+	authPath: string,
+	piOptions: PiRuntimeOptions,
+	login = claudeCodeLogin,
+): Promise<boolean> {
+	const bundled = claudeCodeExtensionAvailable(claudeCodeExtensionModuleDirs(piOptions));
 	if (!bundled && !(await readConfiguredPackageSources(settingsPath)).has(CLAUDE_CODE.source)) {
 		printInfo("Installing the third-party pi-claude-code extension, which runs Claude Code...");
 		const exitCode = await installPiPackage(piOptions, CLAUDE_CODE.source);
@@ -341,16 +349,31 @@ export async function configureClaudeCode(settingsPath: string, authPath: string
 		}
 		printSuccess(`Installed optional preset: ${CLAUDE_CODE.modelProvider}`);
 	}
+	const status = await login();
+	if (status.state !== "logged-in") {
+		printWarning(status.state === "missing"
+			? "No Claude Code executable was found, so its models cannot answer yet. Install it, or set PI_CLAUDE_CODE_COMMAND to it."
+			: status.state === "logged-out" ? "Claude Code is installed but no account is signed in yet."
+				: `Claude Code status could not be read: ${status.detail}`);
+		printInfo(CLAUDE_CODE_LOGIN_HINT);
+		return false;
+	}
+	// The extension registers its provider only once Pi loads it, so Feynman
+	// cannot list or verify a claude-code model. The default is written from the
+	// Anthropic catalog the extension mirrors, and Pi resolves it on launch.
 	const spec = chooseClaudeCodeModelSpec(await getSupportedModelRecords(authPath));
-	printSuccess(spec
-		? `Claude Code is ready. Its models are ${CLAUDE_CODE.modelProvider}/... ones such as ${spec}.`
-		: `Claude Code is ready, and its models are the ${CLAUDE_CODE.modelProvider}/... ones.`);
-	printInfo(`Pick one with /model inside Feynman and press Ctrl+S to keep it, or pass --model ${CLAUDE_CODE.modelProvider}/<model>. Claude Code runs \`claude auth status\` for each request, so a logged-out Claude Code hides the models instead of failing the run.`);
+	if (!spec) {
+		printWarning("Pi lists no Claude model to use through Claude Code.");
+		return false;
+	}
+	await saveDefaultModelSpec(settingsPath, spec);
+	printSuccess(`Claude Code is ready${status.plan ? ` (${status.plan} plan)` : ""}. Its default model is ${spec}.`);
+	printInfo(`Pick another with /model inside Feynman and press Ctrl+S to keep it, or pass --model ${CLAUDE_CODE.modelProvider}/<model>. Claude Code runs \`claude auth status\` for each request, so a logged-out Claude Code hides the models instead of failing the run.`);
 	return true;
 }
 
-export async function selectDefaultModel(settingsPath: string, authPath: string): Promise<void> {
-	const status = await collectModelStatus(settingsPath, authPath);
+export async function selectDefaultModel(settingsPath: string, authPath: string, appRoot?: string): Promise<void> {
+	const status = await collectModelStatus(settingsPath, authPath, appRoot);
 	if (status.availableModels.length === 0) {
 		printWarning("No authenticated Pi models are currently available.");
 		for (const line of status.guidance) printInfo(line);
@@ -364,23 +387,31 @@ export async function selectDefaultModel(settingsPath: string, authPath: string)
 	await setDefaultModelSpec(settingsPath, authPath, spec);
 }
 
-export async function runModelSetup(settingsPath: string, authPath: string, piOptions: PiRuntimeOptions): Promise<void> {
-	let status = await collectModelStatus(settingsPath, authPath);
-	while (status.availableModels.length === 0) {
+export async function runModelSetup(
+	settingsPath: string,
+	authPath: string,
+	piOptions: PiRuntimeOptions,
+	login = claudeCodeLogin,
+	choose = promptChoice,
+): Promise<void> {
+	let status = await collectModelStatus(settingsPath, authPath, piOptions.appRoot);
+	// A provider registered by a loaded extension (claude-code) has no Pi-visible
+	// models, so a default on it counts as configured and ends the loop.
+	while (status.availableModels.length === 0 && !status.currentValid) {
 		const methods = [
 			{ label: "OAuth login (recommended: ChatGPT, Claude Max, Copilot, ...)", configure: () => loginModelProvider(authPath, undefined, settingsPath) },
 			{ label: "API key or custom provider (OpenAI, Anthropic, ZAI, Kimi, MiniMax, ...)", configure: () => configureApiKeyProvider(authPath) },
-			{ label: CLAUDE_CODE_METHOD, configure: () => configureClaudeCode(settingsPath, authPath, piOptions) },
+			{ label: CLAUDE_CODE_METHOD, configure: () => configureClaudeCode(settingsPath, authPath, piOptions, login) },
 		];
-		const selection = await promptChoice("Choose how to configure model access:", [...methods.map((m) => m.label), "Cancel"], 0);
+		const selection = await choose("Choose how to configure model access:", [...methods.map((m) => m.label), "Cancel"], 0);
 		const method = methods[selection];
 		if (!method) throw new SetupCancelledError();
 		const done = await method.configure().catch((e: unknown) => {
 			if (e instanceof SetupCancelledError) return false;
 			throw e;
 		});
-		status = await collectModelStatus(settingsPath, authPath);
-		if (done && status.availableModels.length === 0) {
+		status = await collectModelStatus(settingsPath, authPath, piOptions.appRoot);
+		if (done && status.availableModels.length === 0 && !status.currentValid) {
 			printWarning("No authenticated models are available yet.");
 			printInfo("If you configured a custom provider, ensure it has `apiKey` set in models.json.");
 			printInfo("Tip: run `feynman doctor` to see models.json path + load errors.");

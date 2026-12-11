@@ -61,7 +61,7 @@ The extension reports its models only while Claude Code is installed and logged 
 feynman --model claude-code/claude-opus-5-5
 ```
 
-Because the extension registers them when Feynman starts, `feynman model list` does not show them and `feynman model set` cannot set them. `feynman model login claude-code`, and **Claude Pro/Max plan through Claude Code** in `feynman setup`, check that the extension and Claude Code are ready and say which models exist.
+Because the extension registers them when Feynman starts, `feynman model list` does not show them and `feynman model set` cannot set them. `feynman model login claude-code`, and **Claude Pro/Max plan through Claude Code** in `feynman setup`, check that the extension and Claude Code are ready, then make the recommended Claude model your default; setup keeps that default on later launches.
 
 ## Installing and managing packages
 

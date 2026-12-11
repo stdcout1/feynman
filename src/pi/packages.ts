@@ -1,3 +1,6 @@
+import { dirname } from "node:path";
+
+import { claudeCodeExtensionAvailable, claudeCodeExtensionModuleDirs, CLAUDE_CODE_MODEL_PROVIDER } from "./claude-code.js";
 import { runPi } from "./launch.js";
 import { buildPiEnv, type PiRuntimeOptions } from "./runtime.js";
 import { openGlobalSettings } from "./settings.js";
@@ -53,8 +56,14 @@ export function getPresetModelProviders(configuredSources: ReadonlySet<string>):
 	return new Set(listOptionalPackagePresets().flatMap((p) => (p.modelProvider && configuredSources.has(p.source) ? [p.modelProvider] : [])));
 }
 
-export const readPresetModelProviders = async (settingsPath: string): Promise<Set<string>> =>
-	getPresetModelProviders(await readConfiguredPackageSources(settingsPath));
+// An extension that ships with Feynman registers its provider too, but it is
+// loaded by `--extension` rather than installed, so it is never in `packages`.
+export const readPresetModelProviders = async (settingsPath: string, appRoot?: string): Promise<Set<string>> => {
+	const providers = getPresetModelProviders(await readConfiguredPackageSources(settingsPath));
+	const locations = appRoot && { appRoot, feynmanAgentDir: dirname(settingsPath) };
+	if (locations && claudeCodeExtensionAvailable(claudeCodeExtensionModuleDirs(locations))) providers.add(CLAUDE_CODE_MODEL_PROVIDER);
+	return providers;
+};
 
 export const CLAUDE_CODE_PRESET = OPTIONAL_PACKAGE_PRESETS["claude-code"];
 

@@ -55,7 +55,7 @@ export async function collectStatusSnapshot(options: DoctorOptions): Promise<Fey
 		await getSupportedModelRecords(options.authPath),
 		await getAvailableModelRecords(options.authPath),
 		await readCurrentModelSpec(options.settingsPath),
-		await readPresetModelProviders(options.settingsPath),
+		await readPresetModelProviders(options.settingsPath, options.appRoot),
 	);
 	const alphaLoggedIn = isAlphaLoggedIn();
 	return {

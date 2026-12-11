@@ -131,12 +131,12 @@ async function handleAlphaCommand(action: string | undefined): Promise<void> {
 }
 
 async function handleModelCommand(sub: string | undefined, args: string[], settingsPath: string, authPath: string, piOptions: PiRuntimeOptions): Promise<void> {
-	if (!sub || sub === "list") return printModelList(settingsPath, authPath);
+	if (!sub || sub === "list") return printModelList(settingsPath, authPath, piOptions.appRoot);
 	if (sub === "login") { await runModelLogin(settingsPath, authPath, piOptions, args[0]); return; }
 	if (sub === "logout") return logoutModelProvider(authPath, args[0]);
 	if (sub === "set") {
 		if (args[0]) return setDefaultModelSpec(settingsPath, authPath, args[0]);
-		if (process.stdin.isTTY && process.stdout.isTTY) return selectDefaultModel(settingsPath, authPath);
+		if (process.stdin.isTTY && process.stdout.isTTY) return selectDefaultModel(settingsPath, authPath, piOptions.appRoot);
 		throw new Error("Usage: feynman model set <provider/model|provider:model>");
 	}
 	if (sub === "tier") {
@@ -346,7 +346,7 @@ async function runMain(appRoot: string, feynmanVersion: string | undefined): Pro
 	if (mode !== undefined && mode !== "text" && mode !== "json" && mode !== "rpc") throw new Error("Unknown mode. Use text, json, or rpc.");
 	if (rawServiceTier && !explicitServiceTier) throw new Error("Unknown service tier. Use auto, default, flex, priority, or standard_only.");
 	if (explicitServiceTier) process.env.FEYNMAN_SERVICE_TIER = explicitServiceTier;
-	const presetModelProviders = await readPresetModelProviders(feynmanSettingsPath);
+	const presetModelProviders = await readPresetModelProviders(feynmanSettingsPath, appRoot);
 	if (requestedExplicitModelSpec) {
 		if (isProClassModelSpec(requestedExplicitModelSpec)) throw new Error(`Pro-class model disabled: ${requestedExplicitModelSpec}. Choose an approved research model.`);
 		// An installed package's provider (e.g. claude-code) exists only once Pi loads it; Pi rejects unknown models itself.
@@ -369,7 +369,11 @@ async function runMain(appRoot: string, feynmanVersion: string | undefined): Pro
 		if (!(await readCurrentModelSpec(feynmanSettingsPath))) return failNoModel();
 		settingsSnapshot = await ensureFeynmanSettings(feynmanSettingsPath, bundledSettingsPath, appRoot, defaultThinkingLevel, feynmanAuthPath);
 	}
-	if (!explicitModelSpec && mode !== "rpc" && !isTTY && (await getAuthenticatedModelRecords(feynmanAuthPath)).length === 0) return failNoModel();
+	// A default on a provider a loaded extension registers (claude-code) has no
+	// authenticated Pi models either, and Pi resolves it once it starts.
+	const currentProvider = settingsSnapshot.currentModelSpec?.split("/")[0];
+	const currentBackedByPreset = currentProvider !== undefined && presetModelProviders.has(currentProvider);
+	if (!explicitModelSpec && mode !== "rpc" && !isTTY && !currentBackedByPreset && (await getAuthenticatedModelRecords(feynmanAuthPath)).length === 0) return failNoModel();
 
 	const piArgs = [
 		...(values.continue ? ["--continue"] : []), ...(values.resume ? ["--resume"] : []),

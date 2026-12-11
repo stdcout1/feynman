@@ -108,7 +108,7 @@ export async function runSetup(options: SetupOptions): Promise<void> {
 			await getSupportedModelRecords(options.authPath),
 			await getAvailableModelRecords(options.authPath),
 			currentModel,
-			await readPresetModelProviders(options.settingsPath),
+			await readPresetModelProviders(options.settingsPath, options.appRoot),
 		);
 		printSection("Ready");
 		printInfo(`Model: ${currentModel ?? "not set"}`);

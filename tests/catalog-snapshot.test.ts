@@ -6,7 +6,9 @@ import { join } from "node:path";
 
 import { shouldRunInteractiveSetup } from "../src/cli.js";
 import { buildModelStatusSnapshotFromRecords, getSupportedModelRecords, isProClassModelSpec } from "../src/model/catalog.js";
-import { chooseClaudeCodeModelSpec, configureClaudeCode, runModelLogin, setDefaultModelSpec } from "../src/model/commands.js";
+import { chooseClaudeCodeModelSpec, configureClaudeCode, runModelLogin, runModelSetup, setDefaultModelSpec } from "../src/model/commands.js";
+import { readPresetModelProviders } from "../src/pi/packages.js";
+import { SetupCancelledError } from "../src/setup/prompts.js";
 
 test("buildModelStatusSnapshotFromRecords returns empty guidance when model is set and valid", () => {
 	const snapshot = buildModelStatusSnapshotFromRecords(
@@ -72,7 +74,7 @@ test("chooseClaudeCodeModelSpec picks the recommended Anthropic model under clau
 	assert.equal(chooseClaudeCodeModelSpec([{ provider: "openai", id: "gpt-6.1" }]), undefined);
 });
 
-test("configureClaudeCode reports the bundled claude-code extension and leaves the default alone", async (t) => {
+test("configureClaudeCode records the bundled extension's default model so setup can finish", async (t) => {
 	const { authPath, settingsPath } = createAgentDir(t);
 	const moduleDir = join(settingsPath, "..", "node_modules");
 	mkdirSync(join(moduleDir, "@earendil-works", "pi-claude-code"), { recursive: true });
@@ -80,9 +82,62 @@ test("configureClaudeCode reports the bundled claude-code extension and leaves t
 	const piOptions = { appRoot: join(settingsPath, ".."), workingDir: process.cwd(), sessionDir: join(settingsPath, "..", "sessions"), feynmanAgentDir: join(settingsPath, "..") };
 	const log = t.mock.method(console, "log", () => {});
 
-	assert.equal(await configureClaudeCode(settingsPath, authPath, piOptions), true);
+	assert.equal(await configureClaudeCode(settingsPath, authPath, piOptions, async () => ({ state: "logged-in", plan: "max" })), true);
 	const output = log.mock.calls.map((call) => String(call.arguments[0])).join("\n");
-	assert.match(output, /Claude Code is ready/);
+	assert.match(output, /Claude Code is ready \(max plan\)/);
+	assert.deepEqual(
+		JSON.parse(readFileSync(settingsPath, "utf8")),
+		{ defaultProvider: "claude-code", defaultModel: "claude-opus-5-5" },
+	);
+	assert.equal(await shouldRunInteractiveSetup(undefined, "claude-code/claude-opus-5-5", true, authPath, await readPresetModelProviders(settingsPath, piOptions.appRoot)), false);
+});
+
+test("configureClaudeCode leaves the default alone when Claude Code is logged out", async (t) => {
+	const { authPath, settingsPath } = createAgentDir(t);
+	const moduleDir = join(settingsPath, "..", "node_modules");
+	mkdirSync(join(moduleDir, "@earendil-works", "pi-claude-code"), { recursive: true });
+	writeFileSync(join(moduleDir, "@earendil-works", "pi-claude-code", "package.json"), "{}");
+	const piOptions = { appRoot: join(settingsPath, ".."), workingDir: process.cwd(), sessionDir: join(settingsPath, "..", "sessions"), feynmanAgentDir: join(settingsPath, "..") };
+	t.mock.method(console, "log", () => {});
+
+	assert.equal(await configureClaudeCode(settingsPath, authPath, piOptions, async () => ({ state: "logged-out" })), false);
+	assert.equal(existsSync(settingsPath), false);
+});
+
+// Regression: the setup menu looped forever because a claude-code default was
+// neither Pi-visible nor counted as configured, so every pass reconfigured.
+test("runModelSetup finishes once a loaded extension backs the default model", async (t) => {
+	const { authPath, settingsPath } = createAgentDir(t);
+	writeFileSync(authPath, "{}\n");
+	const moduleDir = join(settingsPath, "..", "node_modules");
+	mkdirSync(join(moduleDir, "@earendil-works", "pi-claude-code"), { recursive: true });
+	writeFileSync(join(moduleDir, "@earendil-works", "pi-claude-code", "package.json"), "{}");
+	const piOptions = { appRoot: join(settingsPath, ".."), workingDir: process.cwd(), sessionDir: join(settingsPath, "..", "sessions"), feynmanAgentDir: join(settingsPath, "..") };
+	const log = t.mock.method(console, "log", () => {});
+	let prompts = 0;
+
+	await runModelSetup(settingsPath, authPath, piOptions, async () => ({ state: "logged-in" }), async () => (prompts += 1, 2));
+
+	assert.equal(prompts, 1);
+	assert.equal(JSON.parse(readFileSync(settingsPath, "utf8")).defaultProvider, "claude-code");
+	assert.match(log.mock.calls.map((call) => String(call.arguments[0])).join("\n"), /Model: claude-code\/claude-opus-5-5|default model is claude-code\/claude-opus-5-5/);
+});
+
+test("runModelSetup keeps prompting when Claude Code cannot answer yet", async (t) => {
+	const { authPath, settingsPath } = createAgentDir(t);
+	writeFileSync(authPath, "{}\n");
+	const moduleDir = join(settingsPath, "..", "node_modules");
+	mkdirSync(join(moduleDir, "@earendil-works", "pi-claude-code"), { recursive: true });
+	writeFileSync(join(moduleDir, "@earendil-works", "pi-claude-code", "package.json"), "{}");
+	const piOptions = { appRoot: join(settingsPath, ".."), workingDir: process.cwd(), sessionDir: join(settingsPath, "..", "sessions"), feynmanAgentDir: join(settingsPath, "..") };
+	t.mock.method(console, "log", () => {});
+	let prompts = 0;
+
+	await assert.rejects(
+		runModelSetup(settingsPath, authPath, piOptions, async () => ({ state: "logged-out" }), async () => (prompts += 1, 3)),
+		SetupCancelledError,
+	);
+	assert.equal(prompts, 1);
 	assert.equal(existsSync(settingsPath), false);
 });
 
